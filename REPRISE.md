@@ -1,6 +1,6 @@
 # Reprise
 
-Branche : `main` (aucun commit pour l'instant)
+Branche : `main`
 
 ## État (2026-12-03)
 
@@ -9,7 +9,8 @@ Branche : `main` (aucun commit pour l'instant)
 - Titres calculés depuis le nom de fichier (« Inter · 13 oct. 2026 · vidéo 2 »).
 - Testé dans le navigateur intégré (taille mobile) avec 3 vraies vidéos : tempo détecté 127 / 123 / 104 BPM, pose du « 1 », compte 8 → 1 au changement de bloc, boucle de 8 qui suit « 8 temps ▶ », taper 8 temps à 120 BPM → 119 BPM ; import, fiche, filtres, recherche, export et fusion. Hors ligne vérifié dans Chrome (serveur arrêté), avant l'ajout de `tempo.js`.
 - Non vérifié : que la grille tombe juste à l'oreille sur les comptes du prof ; tout sur un vrai téléphone (import depuis OneDrive, ~280 Mo, installation).
-- Pas de dépôt GitHub, pas en ligne.
+- Dépôt public `Doktom/danse-revisions` (topic `perso`), en ligne sur GitHub Pages : https://doktom.github.io/danse-revisions/ (chaque envoi sur `main` met le site à jour ; changer `CACHE` dans `sw.js` pour forcer la mise à jour hors ligne).
+- Vérifié en ligne dans Chrome : HTTPS, service worker actif, fichiers en cache, `NOTES-LOCALES.md` non publié (404).
 
 ## Vidéos
 
