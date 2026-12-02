@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#16121c">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Révisions">
+  <title>Révisions danse</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Bibliothèque -->
+  <section id="library" class="view">
+    <header class="top">
+      <h1>Révisions danse</h1>
+      <div class="top-actions">
+        <button id="btn-import" class="primary">+ Vidéos</button>
+        <button id="btn-menu" class="icon" aria-label="Menu">⋯</button>
+      </div>
+    </header>
+    <input id="file-input" type="file" accept="video/*" multiple hidden>
+    <input id="data-input" type="file" accept="application/json,.json" hidden>
+    <input id="folder-input" type="file" webkitdirectory multiple hidden>
+
+    <div id="menu" class="menu" hidden>
+      <button data-action="import-folder">Importer un dossier de vidéos (PC)</button>
+      <button data-action="export">Exporter mes notes (.json)</button>
+      <button data-action="import-data">Importer des notes (.json)</button>
+      <p id="storage-info" class="muted small"></p>
+    </div>
+
+    <div class="filters">
+      <input id="search" type="search" placeholder="Chercher une passe, une note…" autocomplete="off">
+      <div class="chips" id="chips-due"></div>
+      <div class="chips" id="chips-style"></div>
+      <div class="chips" id="chips-level"></div>
+      <div class="chips" id="chips-status"></div>
+    </div>
+
+    <p id="import-progress" class="banner" hidden></p>
+    <ul id="list" class="list"></ul>
+    <div id="empty" class="empty" hidden>
+      <p>Aucune vidéo pour l'instant.</p>
+      <p class="muted">Appuyez sur <b>+ Vidéos</b> et choisissez vos vidéos de cours (OneDrive, galerie ou fichiers).
+        Elles sont copiées dans l'appli et restent disponibles hors ligne.</p>
+    </div>
+    <p id="missing" class="muted small center" hidden></p>
+  </section>
+
+  <!-- Lecteur -->
+  <section id="player" class="view" hidden>
+    <header class="top">
+      <button id="btn-back" class="icon" aria-label="Retour">‹</button>
+      <h2 id="p-title" class="ellipsis"></h2>
+      <button id="btn-edit" class="icon" aria-label="Modifier la fiche">✎</button>
+    </header>
+
+    <div class="stage">
+      <video id="video" playsinline webkit-playsinline preload="metadata"></video>
+      <div id="count-overlay" class="count-overlay" hidden>
+        <span id="count-num"></span>
+        <span id="count-dots" class="dots"></span>
+      </div>
+    </div>
+
+    <div class="scrub">
+      <span id="t-cur" class="time-label">0:00</span>
+      <div class="scrub-track">
+        <div id="scrub-bands" class="scrub-bands"></div>
+        <div id="scrub-loop" class="scrub-loop" hidden></div>
+        <div id="scrub-ticks" class="scrub-ticks"></div>
+        <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position dans la vidéo">
+      </div>
+      <span id="t-dur" class="time-label">0:00</span>
+    </div>
+
+    <div class="controls">
+      <div class="row">
+        <button data-seek="-5">−5 s</button>
+        <button data-seek="-1">−1 s</button>
+        <button id="btn-play" class="primary wide">Lecture</button>
+        <button data-seek="1">+1 s</button>
+        <button data-seek="5">+5 s</button>
+      </div>
+      <div class="row">
+        <span class="label">Vitesse</span>
+        <div class="seg" id="speeds">
+          <button data-speed="0.5">0,5×</button>
+          <button data-speed="0.75">0,75×</button>
+          <button data-speed="1">1×</button>
+        </div>
+        <button id="btn-mirror" class="toggle" aria-pressed="false">Miroir</button>
+      </div>
+      <div class="row">
+        <span class="label">Boucle</span>
+        <button id="btn-a">A</button>
+        <button id="btn-b">B</button>
+        <button id="btn-loop" class="toggle" aria-pressed="false">Boucler</button>
+        <span id="loop-info" class="muted small"></span>
+      </div>
+    </div>
+
+    <div class="panel" id="counts-panel">
+      <div class="panel-head">
+        <h3>Comptes de 8</h3>
+        <span id="bpm-info" class="muted small"></span>
+      </div>
+      <div class="row">
+        <button id="btn-one" class="primary">Le « 1 » est ici</button>
+        <button id="btn-tap">Taper les temps</button>
+      </div>
+      <p id="counts-help" class="muted small"></p>
+      <div id="counts-tools" hidden>
+        <div class="row">
+          <button id="btn-prev8">◀ 8 temps</button>
+          <button id="btn-loop8" aria-pressed="false" title="Boucler ces 8 temps">Boucler 8</button>
+          <button id="btn-next8">8 temps ▶</button>
+        </div>
+        <div class="row tune">
+          <button data-bpm="-1" class="mini" title="Tempo plus lent">−</button>
+          <span id="bpm-val" class="value"></span>
+          <button data-bpm="1" class="mini" title="Tempo plus rapide">+</button>
+          <span class="spacer"></span>
+          <button data-nudge="-0.04" class="mini" title="Grille plus tôt">◂</button>
+          <span class="label">Calage</span>
+          <button data-nudge="0.04" class="mini" title="Grille plus tard">▸</button>
+        </div>
+        <div id="blocks" class="chips blocks"></div>
+        <ul id="sections" class="marks"></ul>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h3>Repères</h3>
+        <button id="btn-mark" class="primary">+ Repère ici</button>
+      </div>
+      <form id="mark-form" class="inline-form" hidden>
+        <input id="mark-label" placeholder="Nom de la passe" autocomplete="off">
+        <button type="submit" class="primary">OK</button>
+      </form>
+      <ul id="marks" class="marks"></ul>
+      <p id="marks-empty" class="muted small">Ajoutez un repère au début de chaque passe pour y revenir d'un geste.</p>
+    </div>
+
+    <div class="panel">
+      <h3>Notes</h3>
+      <textarea id="notes" rows="4" placeholder="Comptes, guidage, points à travailler…"></textarea>
+    </div>
+
+    <div class="panel">
+      <h3>Révision</h3>
+      <div class="seg" id="status">
+        <button data-status="a-travailler">À travailler</button>
+        <button data-status="en-cours">En cours</button>
+        <button data-status="acquise">Acquise</button>
+      </div>
+      <p class="muted small" id="review-info"></p>
+      <div class="row">
+        <span class="label">J'ai révisé :</span>
+        <button data-review="hard">Difficile</button>
+        <button data-review="ok">Ça va</button>
+        <button data-review="easy">Facile</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Fiche -->
+  <dialog id="edit">
+    <form id="edit-form" method="dialog">
+      <h3>Fiche de la vidéo</h3>
+      <label>Titre <input name="title" placeholder="Automatique : niveau et date"></label>
+      <div class="grid2">
+        <label>Style
+          <select name="style"></select>
+        </label>
+        <label>Niveau
+          <select name="level"></select>
+        </label>
+      </div>
+      <label>Date du cours <input name="date" type="date"></label>
+      <label>Étiquettes <input name="tags" placeholder="ex. dips, ondulations, sensuel"></label>
+      <p class="muted small">Fichier : <span id="edit-file"></span></p>
+      <div class="dialog-actions">
+        <button type="button" id="btn-delete" class="danger">Supprimer</button>
+        <span class="spacer"></span>
+        <button value="cancel" formnovalidate>Annuler</button>
+        <button value="save" class="primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

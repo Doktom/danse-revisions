@@ -1,0 +1,11 @@
+node_modules/
+.claude/settings.local.json
+*.log
+danse-revisions-*.json
+# Les vidéos ne vont jamais dans le dépôt
+*.mp4
+*.mov
+*.webm
+*.m4v
+# Notes privées (origine et emplacement des vidéos)
+NOTES-LOCALES.md
