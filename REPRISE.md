@@ -4,7 +4,7 @@ Branche : `main`
 
 ## État (2026-12-09)
 
-- Refonte faite (lots 1, 2, 3 et 5), **pas encore enregistrée ni mise en ligne** :
+- Refonte faite (lots 1, 2, 3 et 5), envoyée sur `main` et en ligne le 2026-12-09 :
   - Bibliothèque regroupée par cours (date + niveau), par mois, onglets de niveau, carte « À réviser aujourd'hui ».
   - Lecteur : vidéo et barre (lecture, vitesse, miroir, boucle) fixées en haut, double appui ±5 s, vidéos du cours d'un geste, onglets Chapitres / Comptes / Notes / Révision.
   - Chapitres automatiques (`chapters.js`) : coupures de montage + reprises après une pause de musique.
