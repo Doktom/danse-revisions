@@ -1,10 +1,13 @@
-import { allMeta, getMeta, putMeta, getBlob, putBlob, removeVideo, newMeta, videoId } from "./db.js";
+import { allMeta, getMeta, putMeta, getBlob, putBlob, removeVideo, newMeta, videoId, getSetting, setSetting } from "./db.js";
 import { detectTempo } from "./tempo.js";
+import { detectChapters } from "./chapters.js";
 
 const STYLES = ["Bachata", "Kizomba", "Salsa", "Autre"];
 const LEVELS = ["Débutant", "Inter", "Avancé", "Stage"];
 const NO_LEVEL = "__aucun";
 const STATUSES = { "a-travailler": "À travailler", "en-cours": "En cours", "acquise": "Acquise" };
+const STATUS_ORDER = Object.keys(STATUSES);
+const SPEEDS = [1, 0.75, 0.5];
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
@@ -13,15 +16,47 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const today = () => isoLocal(new Date());
 const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return isoLocal(d); };
-const fmtDate = (iso) => iso ? new Date(iso + "T12:00:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "";
+const asDate = (iso) => new Date(iso + "T12:00:00");
+const fmtDate = (iso) => iso ? asDate(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }) : "";
 const fmtTime = (t) => { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = Math.floor(t % 60); return `${m}:${String(s).padStart(2, "0")}`; };
+const fmtMinutes = (t) => t < 60 ? `${Math.round(t)} s` : `${Math.round(t / 60)} min`;
+const cap = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
+// « Mar. 1 déc. », avec l'année si ce n'est pas l'année en cours.
+const fmtDay = (iso) => cap(asDate(iso).toLocaleDateString("fr-FR", {
+  weekday: "short", day: "numeric", month: "short", ...(iso.slice(0, 4) !== today().slice(0, 4) && { year: "numeric" }),
+}));
 const isDue = (m) => !m.review.last || m.review.due <= today();
-// Titre affiché : celui saisi, sinon « Inter · 13 oct. 2026 · vidéo 2 ».
-const displayTitle = (m) => m.title || [m.level || "Cours", fmtDate(m.date) || m.fileName, m.part ? `vidéo ${m.part}` : ""].filter(Boolean).join(" · ");
 const levelOf = (m) => m.level || NO_LEVEL;
+const levelName = (l) => (l === NO_LEVEL || !l ? "Niveau à préciser" : l);
 
 let metas = [];
-const filters = { q: "", due: false, style: "", level: "", status: "" };
+const filters = { q: "", due: false, level: "" };
+
+// ---------- Cours : les vidéos d'une même date et d'un même niveau ----------
+
+const courseKey = (m) => (m.date ? `${m.date}|${m.style}|${levelOf(m)}` : `id:${m.id}`);
+const byPart = (a, b) => (a.part || 0) - (b.part || 0) || a.fileName.localeCompare(b.fileName);
+
+function groupCourses(list) {
+  const map = new Map();
+  for (const m of list) {
+    const k = courseKey(m);
+    if (!map.has(k)) map.set(k, { key: k, date: m.date, style: m.style, level: levelOf(m), videos: [] });
+    map.get(k).videos.push(m);
+  }
+  const out = [...map.values()];
+  for (const c of out) {
+    c.videos.sort(byPart);
+    c.title = c.date ? fmtDay(c.date) : c.videos[0].title || c.videos[0].fileName;
+    c.duration = c.videos.reduce((s, v) => s + (v.duration || 0), 0);
+    c.due = c.videos.some(isDue);
+    c.status = STATUS_ORDER[Math.min(...c.videos.map((v) => STATUS_ORDER.indexOf(v.status)).filter((i) => i >= 0), 2)];
+    c.review = c.videos.map((v) => v.review).sort((a, b) => (b.last || "").localeCompare(a.last || "") || b.count - a.count)[0];
+    c.chapters = c.videos.reduce((s, v) => s + v.marks.length, 0);
+  }
+  return out.sort((a, b) => (b.date || "").localeCompare(a.date || "") || a.key.localeCompare(b.key));
+}
+const videoLabel = (course, m) => m.title || (course.videos.length > 1 ? `Vidéo ${course.videos.indexOf(m) + 1}` : "Vidéo");
 
 // ---------- Bibliothèque ----------
 
@@ -30,51 +65,44 @@ async function refresh() {
   renderLibrary();
 }
 
-function chipRow(el, label, values, key, counts) {
-  el.innerHTML = `<span class="label">${label}</span>` + values.map((v) =>
-    `<button class="chip" data-key="${key}" data-value="${esc(v.value)}" aria-pressed="${filters[key] === v.value}">${esc(v.text)}${counts ? ` <small>${counts[v.value] || 0}</small>` : ""}</button>`).join("");
-}
-
 function renderLibrary() {
   const present = metas.filter((m) => m.hasVideo);
-  const count = (key) => present.reduce((o, m) => ((o[m[key]] = (o[m[key]] || 0) + 1), o), {});
+  const all = groupCourses(present);
 
-  const dueCount = present.filter(isDue).length;
-  $("#chips-due").innerHTML = `<button class="chip due" data-key="due" aria-pressed="${filters.due}">À réviser aujourd'hui <small>${dueCount}</small></button>`;
-  const styles = STYLES.filter((s) => present.some((m) => m.style === s));
-  const levels = [...LEVELS, NO_LEVEL].filter((l) => present.some((m) => levelOf(m) === l));
-  chipRow($("#chips-style"), "Style", styles.map((s) => ({ value: s, text: s })), "style", count("style"));
-  const levelCount = present.reduce((o, m) => ((o[levelOf(m)] = (o[levelOf(m)] || 0) + 1), o), {});
-  chipRow($("#chips-level"), "Niveau", levels.map((l) => ({ value: l, text: l === NO_LEVEL ? "À préciser" : l })), "level", levelCount);
-  chipRow($("#chips-status"), "État", Object.entries(STATUSES).map(([value, text]) => ({ value, text })), "status", count("status"));
-  $("#chips-style").hidden = styles.length < 2;
-  $("#chips-level").hidden = levels.length === 0;
+  // Onglets de niveau
+  const levels = [...LEVELS, NO_LEVEL].filter((l) => all.some((c) => c.level === l));
+  if (filters.level && !levels.includes(filters.level)) filters.level = "";
+  const tab = (value, text, n) => `<button role="tab" data-level="${esc(value)}" aria-selected="${filters.level === value}">${esc(text)} <small>${n}</small></button>`;
+  $("#level-tabs").innerHTML = levels.length < 2 ? "" :
+    tab("", "Tous", all.length) + levels.map((l) => tab(l, l === NO_LEVEL ? "À préciser" : l, all.filter((c) => c.level === l).length)).join("");
+  $("#level-tabs").hidden = levels.length < 2;
+
+  const inLevel = all.filter((c) => !filters.level || c.level === filters.level);
+  const due = inLevel.filter((c) => c.due);
+  $("#due-card").hidden = !due.length && !filters.due;
+  $("#due-card").setAttribute("aria-pressed", filters.due);
+  $("#due-card").innerHTML = filters.due
+    ? `<b>À réviser aujourd'hui</b><span>Afficher tous les cours</span>`
+    : `<b>${due.length} cours à réviser aujourd'hui</b><span>Voir la liste ›</span>`;
 
   const q = filters.q.trim().toLowerCase();
-  const shown = present
-    .filter((m) => !filters.due || isDue(m))
-    .filter((m) => !filters.style || m.style === filters.style)
-    .filter((m) => !filters.level || levelOf(m) === filters.level)
-    .filter((m) => !filters.status || m.status === filters.status)
-    .filter((m) => !q || [displayTitle(m), m.notes, m.fileName, m.level, m.style, ...m.tags, ...m.marks.map((k) => k.label)].join(" ").toLowerCase().includes(q))
-    .sort((a, b) => (b.date || "").localeCompare(a.date || "") || (b.part || 0) - (a.part || 0) || b.addedAt.localeCompare(a.addedAt));
+  const shown = inLevel
+    .filter((c) => !filters.due || c.due)
+    .filter((c) => !q || [c.title, fmtDate(c.date), levelName(c.level), c.style, ...c.videos.flatMap((m) =>
+      [m.title, m.notes, m.fileName, ...m.tags, ...m.marks.map((k) => k.label)])].join(" ").toLowerCase().includes(q));
 
-  $("#list").innerHTML = shown.map((m) => `
-    <li><a class="card" href="#/v/${encodeURIComponent(m.id)}">
-      <div class="thumb">${m.thumb ? `<img src="${m.thumb}" alt="">` : ""}<span class="dur">${m.duration ? fmtTime(m.duration) : ""}</span></div>
-      <div class="info">
-        <strong class="ellipsis2">${esc(displayTitle(m))}</strong>
-        <span class="muted small">${(m.title ? [m.style, m.level, fmtDate(m.date)] : [m.style]).filter(Boolean).map(esc).join(" · ")}</span>
-        <span class="badges">
-          <span class="badge st-${m.status}">${STATUSES[m.status]}</span>
-          ${m.level ? "" : `<span class="badge warn">Niveau ?</span>`}
-          ${isDue(m) ? `<span class="badge due">${m.review.last ? "À réviser" : "Nouvelle"}</span>` : ""}
-          ${m.marks.length ? `<span class="badge">${m.marks.length} repère${m.marks.length > 1 ? "s" : ""}</span>` : ""}
-          ${m.tags.map((t) => `<span class="badge tag">${esc(t)}</span>`).join("")}
-        </span>
-      </div>
-    </a></li>`).join("");
+  // Regroupement par mois
+  const months = new Map();
+  for (const c of shown) {
+    const k = c.date ? c.date.slice(0, 7) : "";
+    if (!months.has(k)) months.set(k, []);
+    months.get(k).push(c);
+  }
+  $("#courses").innerHTML = [...months].map(([k, list]) => `
+    <h3 class="month">${k ? cap(asDate(k + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })) : "Sans date"}</h3>
+    <ul class="list">${list.map(courseCard).join("")}</ul>`).join("");
 
+  $("#no-result").hidden = !present.length || shown.length > 0;
   $("#empty").hidden = present.length > 0;
   $(".filters").hidden = present.length === 0;
   const missing = metas.length - present.length;
@@ -82,14 +110,32 @@ function renderLibrary() {
   $("#missing").textContent = `${missing} fiche${missing > 1 ? "s" : ""} importée${missing > 1 ? "s" : ""} sans sa vidéo sur cet appareil : ajoutez les fichiers correspondants avec « + Vidéos ».`;
 }
 
-document.addEventListener("click", (e) => {
-  const chip = e.target.closest(".chip");
-  if (!chip) return;
-  const key = chip.dataset.key;
-  if (key === "due") filters.due = !filters.due;
-  else filters[key] = filters[key] === chip.dataset.value ? "" : chip.dataset.value;
+function courseCard(c) {
+  const first = c.videos.find((v) => v.thumb) || c.videos[0];
+  const n = c.videos.length;
+  return `
+    <li><a class="card" href="#/v/${encodeURIComponent(c.videos[0].id)}">
+      <div class="thumb">${first.thumb ? `<img src="${first.thumb}" alt="" loading="lazy">` : ""}${n > 1 ? `<span class="count">${n}</span>` : ""}</div>
+      <div class="info">
+        <strong class="ellipsis2">${esc(c.title)}</strong>
+        <span class="muted small">${esc([c.level === NO_LEVEL ? "" : c.level, `${n} vidéo${n > 1 ? "s" : ""}`, c.duration ? fmtMinutes(c.duration) : ""].filter(Boolean).join(" · "))}</span>
+        <span class="badges">
+          ${c.level === NO_LEVEL ? `<span class="badge warn">Niveau ?</span>` : ""}
+          ${c.due ? `<span class="badge due">${c.review?.last ? "À réviser" : "Nouveau"}</span>` : ""}
+          ${c.review?.last || c.status !== "a-travailler" ? `<span class="badge st-${c.status}">${STATUSES[c.status]}</span>` : ""}
+          ${c.chapters ? `<span class="badge">${c.chapters} chapitre${c.chapters > 1 ? "s" : ""}</span>` : ""}
+        </span>
+      </div>
+    </a></li>`;
+}
+
+$("#level-tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-level]");
+  if (!b) return;
+  filters.level = b.dataset.level;
   renderLibrary();
 });
+$("#due-card").addEventListener("click", () => { filters.due = !filters.due; renderLibrary(); });
 $("#search").addEventListener("input", (e) => { filters.q = e.target.value; renderLibrary(); });
 
 // ---------- Import des vidéos ----------
@@ -99,8 +145,7 @@ $("#file-input").addEventListener("change", (e) => { importFiles([...e.target.fi
 $("#folder-input").addEventListener("change", (e) => { importFiles([...e.target.files]); e.target.value = ""; });
 
 async function importFiles(all) {
-  const files = all.filter((f) => f.type.startsWith("video/") || /.(mp4|mov|m4v|webm)$/i.test(f.name));
-  if (!files.length) return;
+  const files = all.filter((f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$/i.test(f.name));
   $("#menu").hidden = true;
   const banner = $("#import-progress");
   banner.hidden = false;
@@ -114,7 +159,7 @@ async function importFiles(all) {
       await putBlob(id, file);
       const { thumb, duration } = await snapshot(file);
       const meta = existing ? { ...existing, hasVideo: true } : newMeta(file);
-      meta.thumb ||= thumb;
+      if (thumb) { meta.thumb = thumb; meta.thumbV = 2; }
       meta.duration ||= duration;
       await putMeta(meta);
       added++;
@@ -123,16 +168,17 @@ async function importFiles(all) {
       failed++;
     }
   }
-  banner.textContent = [`${added} vidéo${added > 1 ? "s" : ""} ajoutée${added > 1 ? "s" : ""}`,
-    skipped && `${skipped} déjà présente${skipped > 1 ? "s" : ""}`,
-    failed && `${failed} en échec (espace plein ?)`].filter(Boolean).join(", ") + ".";
+  banner.textContent = !files.length ? "Aucune vidéo trouvée." : !added && !failed ? "Rien de nouveau : toutes les vidéos sont déjà là." :
+    [`${added} vidéo${added > 1 ? "s" : ""} ajoutée${added > 1 ? "s" : ""}`,
+      skipped && `${skipped} déjà présente${skipped > 1 ? "s" : ""}`,
+      failed && `${failed} en échec (espace plein ?)`].filter(Boolean).join(", ") + ".";
   setTimeout(() => (banner.hidden = true), 5000);
   if (navigator.storage?.persist) navigator.storage.persist();
   refresh();
 }
 
-// Vignette et durée, sans bloquer si le navigateur refuse de décoder hors lecture.
-function snapshot(blob) {
+// Vignette (au milieu de la vidéo : le début montre souvent le parquet) et durée.
+function snapshot(blob, at = 0.5) {
   return new Promise((resolve) => {
     const v = document.createElement("video");
     const url = URL.createObjectURL(blob);
@@ -140,7 +186,7 @@ function snapshot(blob) {
     const done = (thumb = "") => { clearTimeout(timer); URL.revokeObjectURL(url); v.removeAttribute("src"); resolve({ thumb, duration }); };
     const timer = setTimeout(() => done(), 8000);
     v.muted = true; v.playsInline = true; v.preload = "auto";
-    v.onloadedmetadata = () => { duration = v.duration || 0; v.currentTime = Math.min(2, duration / 3); };
+    v.onloadedmetadata = () => { duration = v.duration || 0; v.currentTime = duration * at; };
     v.onseeked = () => done(frame(v));
     v.onerror = () => done();
     v.src = url;
@@ -158,29 +204,84 @@ function frame(v) {
   } catch { return ""; }
 }
 
+// Dossier synchronisé (Chrome / Edge sur PC) : l'appli garde l'accès au dossier et importe les nouvelles vidéos en un clic.
+const canPickFolder = "showDirectoryPicker" in window;
+$('[data-action="pick-folder"]').hidden = !canPickFolder;
+
+async function pickFolder() {
+  try {
+    const dir = await window.showDirectoryPicker({ id: "videos-danse", mode: "read" });
+    await setSetting("folder", dir);
+    $("#btn-sync").hidden = false;
+    $("#btn-sync").title = `Importer les nouvelles vidéos de « ${dir.name} »`;
+    syncFolder(dir);
+  } catch (err) { if (err.name !== "AbortError") console.error(err); }
+}
+
+async function syncFolder(dir) {
+  dir ||= await getSetting("folder");
+  if (!dir) return pickFolder();
+  if ((await dir.queryPermission({ mode: "read" })) !== "granted" && (await dir.requestPermission({ mode: "read" })) !== "granted") return;
+  const files = [];
+  const walk = async (d) => {
+    for await (const e of d.values()) {
+      if (e.kind === "directory") await walk(e);
+      else if (/\.(mp4|mov|m4v|webm)$/i.test(e.name)) files.push(await e.getFile());
+    }
+  };
+  try { await walk(dir); } catch (err) { console.error(err); toast("Dossier introuvable : choisissez-le à nouveau (menu ⋯)."); return; }
+  importFiles(files);
+}
+$("#btn-sync").addEventListener("click", () => syncFolder());
+if (canPickFolder) getSetting("folder").then((dir) => {
+  if (!dir) return;
+  $("#btn-sync").hidden = false;
+  $("#btn-sync").title = `Importer les nouvelles vidéos de « ${dir.name} »`;
+}).catch(() => {});
+
 // ---------- Lecteur ----------
 
 const video = $("#video");
-let current = null, objectUrl = "";
-const loop = { a: null, b: null, on: false, by8: false };
+let current = null, course = null, objectUrl = "";
+const loop = { a: null, b: null, on: false, by8: false, label: "" };
 let saveTimer;
 
 async function openPlayer(id) {
   current = await getMeta(id);
   if (!current) { location.hash = ""; return; }
+  metas = await allMeta();
+  current = metas.find((m) => m.id === id);
+  course = groupCourses(metas.filter((m) => m.hasVideo || m.id === id)).find((c) => c.videos.some((v) => v.id === id));
   const blob = await getBlob(id);
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = blob ? URL.createObjectURL(blob) : "";
   video.src = objectUrl;
-  Object.assign(loop, { a: null, b: null, on: false, by8: false });
+  Object.assign(loop, { a: null, b: null, on: false, by8: false, label: "" });
   setSpeed(1);
   current.counts ||= { bpm: 0, offset: 0, confidence: 0, anchors: [] };
-  $("#p-title").textContent = displayTitle(current);
+  current.chapters ||= { done: false };
+  current.marks ||= [];
+  applyMirror();
+  renderHeader(); renderSiblings();
   $("#notes").value = current.notes;
-  $("#mark-form").hidden = true;
-  renderLoop(); renderMarks(); renderStatus(); renderCounts();
+  renderLoop(); renderMarks(); renderCourse(); renderCounts();
   show("player");
-  if (!current.counts.bpm) analyseTempo(current, blob);
+  analyse(current, blob);
+}
+
+function renderHeader() {
+  $("#p-title").textContent = course.videos.length > 1 ? `${course.title} · ${videoLabel(course, current)}` : current.title || course.title;
+  $("#p-sub").textContent = [course.style, levelName(course.level), current.duration ? fmtTime(current.duration) : ""].filter(Boolean).join(" · ");
+}
+
+function renderSiblings() {
+  const list = course.videos;
+  $("#siblings").hidden = list.length < 2;
+  $("#siblings").innerHTML = list.map((m) => `
+    <a href="#/v/${encodeURIComponent(m.id)}" class="sib" aria-current="${m.id === current.id}">
+      <span class="sib-thumb">${m.thumb ? `<img src="${m.thumb}" alt="">` : ""}</span>
+      <span><b>${esc(videoLabel(course, m))}</b><small>${m.duration ? fmtTime(m.duration) : ""}${m.marks.length ? ` · ${m.marks.length} ch.` : ""}</small></span>
+    </a>`).join("");
 }
 
 function save(meta = current) {
@@ -203,122 +304,277 @@ function route() {
 window.addEventListener("hashchange", route);
 $("#btn-back").addEventListener("click", () => { location.hash = ""; });
 
-// Lecture, déplacements, vitesse, miroir
+// Onglets du lecteur
+$(".ptabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-tab]");
+  if (!b) return;
+  $$(".ptabs [data-tab]").forEach((t) => t.setAttribute("aria-selected", t === b));
+  $$("[data-panel]").forEach((p) => (p.hidden = p.dataset.panel !== b.dataset.tab));
+});
+
+// Message bref en bas de l'écran
+let toastTimer;
+function toast(text) {
+  const el = $("#toast");
+  el.textContent = text;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (el.hidden = true), 2200);
+}
+
+// Lecture : un appui sur la vidéo = lecture / pause ; double appui à gauche / à droite = −5 s / +5 s.
 const togglePlay = () => (video.paused ? video.play() : video.pause());
 $("#btn-play").addEventListener("click", togglePlay);
-video.addEventListener("click", togglePlay);
-video.addEventListener("play", () => { $("#btn-play").textContent = "Pause"; keepAwake(true); });
-video.addEventListener("pause", () => { $("#btn-play").textContent = "Lecture"; keepAwake(false); });
-video.addEventListener("loadeddata", async () => {
-  if (current && !current.thumb) { current.thumb = frame(video); current.duration ||= video.duration; await save(); }
+let lastTap = 0, tapDelay;
+$("#stage").addEventListener("click", (e) => {
+  const r = e.currentTarget.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+  const now = Date.now();
+  if (now - lastTap < 300) {
+    clearTimeout(tapDelay);
+    lastTap = 0;
+    if (x < 0.4) { seek(-5); flash("−5 s", "left"); }
+    else if (x > 0.6) { seek(5); flash("+5 s", "right"); }
+    else togglePlay();
+    return;
+  }
+  lastTap = now;
+  tapDelay = setTimeout(togglePlay, 280);
 });
-$$("[data-seek]").forEach((b) => b.addEventListener("click", () => seek(+b.dataset.seek)));
+function flash(text, side) {
+  const el = $("#seek-flash");
+  el.textContent = text;
+  el.className = `seek-flash show ${side}`;
+  clearTimeout(flash.t);
+  flash.t = setTimeout(() => (el.className = "seek-flash"), 500);
+}
+video.addEventListener("play", () => { $("#btn-play").textContent = "❚❚"; $("#btn-play").ariaLabel = "Pause"; $("#play-hint").hidden = true; keepAwake(true); });
+video.addEventListener("pause", () => { $("#btn-play").textContent = "▶"; $("#btn-play").ariaLabel = "Lecture"; $("#play-hint").hidden = false; keepAwake(false); });
+video.addEventListener("loadeddata", async () => {
+  if (!current) return;
+  if (!current.thumb) { current.thumb = frame(video); current.duration ||= video.duration; await save(); }
+});
 const seek = (d) => { video.currentTime = Math.min(Math.max(0, video.currentTime + d), video.duration || 0); };
 
 function setSpeed(r) {
   video.playbackRate = r;
-  $$("#speeds button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.speed === r));
+  $("#btn-speed").textContent = `${String(r).replace(".", ",")}×`;
+  $("#btn-speed").setAttribute("aria-pressed", r !== 1);
 }
-$$("#speeds button").forEach((b) => b.addEventListener("click", () => setSpeed(+b.dataset.speed)));
+$("#btn-speed").addEventListener("click", () => {
+  const r = SPEEDS[(SPEEDS.indexOf(video.playbackRate) + 1) % SPEEDS.length] ?? 1;
+  setSpeed(r);
+  toast(`Vitesse ${String(r).replace(".", ",")}×`);
+});
 
-function setMirror(on) {
+// Miroir retenu pour chaque vidéo. Par défaut : vidéo en portrait (démo filmée de face) → miroir ; en paysage (souvent filmée de dos) → normal.
+function applyMirror() {
+  const on = current.mirror ?? (video.videoWidth ? video.videoHeight > video.videoWidth : false);
   video.classList.toggle("mirror", on);
   $("#btn-mirror").setAttribute("aria-pressed", on);
-  localStorage.setItem("mirror", on ? "1" : "");
 }
-$("#btn-mirror").addEventListener("click", () => setMirror(!video.classList.contains("mirror")));
-setMirror(!!localStorage.getItem("mirror"));
+$("#btn-mirror").addEventListener("click", async () => {
+  current.mirror = !video.classList.contains("mirror");
+  applyMirror();
+  await save();
+});
 
-// Boucle A-B
+// Boucle A-B (dans l'onglet Chapitres) et boucle du chapitre en cours (barre du lecteur)
 function renderLoop() {
   $("#btn-a").textContent = loop.a == null ? "A" : `A ${fmtTime(loop.a)}`;
   $("#btn-b").textContent = loop.b == null ? "B" : `B ${fmtTime(loop.b)}`;
-  $("#btn-loop").setAttribute("aria-pressed", loop.on);
-  $("#loop-info").textContent = loop.on ? "" : loop.a != null && loop.b != null ? "" : "Posez A et B";
+  $("#btn-loop").setAttribute("aria-pressed", loop.on && !loop.by8 && !loop.label);
   $("#btn-loop8").setAttribute("aria-pressed", loop.on && loop.by8);
+  $("#btn-loopbar").setAttribute("aria-pressed", loop.on);
   renderLoopBand();
 }
-function setLoop(a, b, by8 = false) {
+function setLoop(a, b, opts = {}) {
   if (a != null && b != null && b < a) [a, b] = [b, a];
-  Object.assign(loop, { a, b, on: a != null && b != null && b - a > 0.3, by8 });
+  Object.assign(loop, { a, b, on: a != null && b != null && b - a > 0.3, by8: !!opts.by8, label: opts.label || "" });
   renderLoop();
   if (loop.on) video.currentTime = loop.a;
 }
 $("#btn-a").addEventListener("click", () => setLoop(video.currentTime, loop.b));
 $("#btn-b").addEventListener("click", () => setLoop(loop.a ?? 0, video.currentTime));
 $("#btn-loop").addEventListener("click", () => {
-  if (loop.a == null || loop.b == null) return;
-  loop.on = !loop.on;
-  loop.by8 = false;
-  renderLoop();
+  if (loop.a == null || loop.b == null) { toast("Posez d'abord A et B"); return; }
+  if (loop.on) { loop.on = false; renderLoop(); return; }
+  setLoop(loop.a, loop.b);
+});
+$("#btn-loopbar").addEventListener("click", () => {
+  if (loop.on) { loop.on = false; renderLoop(); toast("Boucle arrêtée"); return; }
+  const ch = chapterAt(video.currentTime);
+  if (ch) { setLoop(ch.start, ch.end, { label: ch.label }); toast(`Boucle : ${ch.label}`); }
+  else { setLoop(0, video.duration, { label: "Toute la vidéo" }); toast("Boucle sur toute la vidéo"); }
+  video.play();
 });
 function checkLoop() {
   if (loop.on && !video.paused && (video.currentTime >= loop.b || video.currentTime < loop.a - 0.5)) video.currentTime = loop.a;
 }
 
-// Repères
-let pendingMark = 0;
-$("#btn-mark").addEventListener("click", () => {
-  pendingMark = video.currentTime;
-  $("#mark-form").hidden = false;
-  $("#mark-label").value = "";
-  $("#mark-label").placeholder = `Passe à ${fmtTime(pendingMark)}`;
-  $("#mark-label").focus();
-});
-$("#mark-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  current.marks.push({ t: Math.round(pendingMark * 10) / 10, label: $("#mark-label").value.trim() || `Passe à ${fmtTime(pendingMark)}` });
+// ---------- Chapitres ----------
+// Un chapitre commence à son repère et dure jusqu'au suivant. Les chapitres trouvés automatiquement sont marqués « auto ».
+
+const sortedMarks = () => current.marks.slice().sort((a, b) => a.t - b.t);
+function chapterAt(t) {
+  const list = sortedMarks();
+  if (!list.length) return null;
+  let i = list.length - 1;
+  while (i >= 0 && t < list[i].t - 0.3) i--;
+  if (i < 0) return { start: 0, end: list[0].t, label: "Début" };
+  return { start: list[i].t, end: list[i + 1]?.t ?? video.duration, label: list[i].label, i };
+}
+
+$("#btn-mark").addEventListener("click", async () => {
+  const t = Math.round(video.currentTime * 10) / 10;
+  const label = prompt("Nom du chapitre (ex. « Démo lente », « Passe du dip »)", `Chapitre à ${fmtTime(t)}`);
+  if (label == null) return;
+  if (!current.marks.length && t > 1) current.marks.push({ t: 0, label: "Début" });
+  current.marks.push({ t, label: label.trim() || `Chapitre à ${fmtTime(t)}` });
   current.marks.sort((a, b) => a.t - b.t);
-  $("#mark-form").hidden = true;
   await save();
   renderMarks();
 });
+
 function renderMarks() {
-  $("#marks").innerHTML = current.marks.map((k, i) => `
+  const list = sortedMarks();
+  current.marks = list;
+  $("#marks").innerHTML = list.map((k, i) => `
     <li>
       <button class="time" data-go="${i}">${fmtTime(k.t)}</button>
-      <span class="ellipsis">${esc(k.label)}</span>
-      <button class="icon small" data-loop="${i}" title="Boucler ce passage">↻</button>
+      <button class="label-btn ellipsis" data-rename="${i}" title="Renommer">${esc(k.label)}${k.auto ? ` <small class="muted">auto</small>` : ""}</button>
+      <button class="icon small" data-loop="${i}" title="Boucler ce chapitre">↻</button>
       <button class="icon small" data-del="${i}" title="Supprimer">×</button>
     </li>`).join("");
-  $("#marks-empty").hidden = current.marks.length > 0;
+  const c = current.chapters;
+  $("#marks-info").textContent = running.chapters.has(current.id) ? "Recherche des chapitres… (quelques secondes)" :
+    !list.length ? (c.done ? "Une seule partie trouvée. Ajoutez un chapitre au début de chaque passe pour y revenir d'un geste." :
+      "Ajoutez un chapitre au début de chaque passe pour y revenir d'un geste.") :
+    list.some((k) => k.auto) ? "Chapitres trouvés automatiquement : appuyez sur un nom pour le renommer." : "";
+  $("#chapter-chip").hidden = !list.length;
   renderTicks();
+  if (course) renderSiblings();
 }
 $("#marks").addEventListener("click", async (e) => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.go) { video.currentTime = current.marks[+b.dataset.go].t; video.play(); }
+  const list = current.marks;
+  if (b.dataset.go) { video.currentTime = list[+b.dataset.go].t; video.play(); }
   if (b.dataset.loop) {
-    const i = +b.dataset.loop, next = current.marks[i + 1];
-    setLoop(current.marks[i].t, next ? next.t : video.duration);
+    const i = +b.dataset.loop;
+    setLoop(list[i].t, list[i + 1]?.t ?? video.duration, { label: list[i].label });
     video.play();
   }
-  if (b.dataset.del) { current.marks.splice(+b.dataset.del, 1); await save(); renderMarks(); }
+  if (b.dataset.rename) {
+    const k = list[+b.dataset.rename];
+    const label = prompt("Nom du chapitre", k.label);
+    if (label == null || !label.trim()) return;
+    k.label = label.trim(); delete k.auto;
+    await save(); renderMarks();
+  }
+  if (b.dataset.del) {
+    list.splice(+b.dataset.del, 1);
+    if (list.length === 1 && list[0].t < 1) list.length = 0; // un seul chapitre « Début » n'a pas de sens
+    await save(); renderMarks();
+  }
+});
+$("#btn-redetect").addEventListener("click", async () => {
+  if (running.chapters.has(current.id)) return;
+  current.marks = current.marks.filter((k) => !k.auto);
+  current.chapters.done = false;
+  await save();
+  renderMarks();
+  analyse(current, await getBlob(current.id));
 });
 
-// Notes
+// Analyse en arrière-plan, une seule fois par vidéo : tempo, chapitres, vignette.
+// Les résultats sont appliqués à la fiche la plus récente (l'utilisateur a pu la modifier entre-temps).
+const running = { tempo: new Set(), chapters: new Set() };
+async function patchMeta(id, fn) {
+  const live = current?.id === id ? current : await getMeta(id);
+  if (!live) return;
+  fn(live);
+  await save(live);
+  if (current?.id === id && !$("#player").hidden) { renderCounts(); renderMarks(); }
+}
+async function analyse(meta, blob) {
+  if (!blob) return;
+  const id = meta.id;
+  const needTempo = !meta.counts.bpm && !running.tempo.has(id);
+  const needChapters = !meta.chapters.done && !running.chapters.has(id);
+  if ((meta.thumbV || 0) < 2) snapshot(blob).then(({ thumb }) => thumb && patchMeta(id, (m) => { m.thumb = thumb; m.thumbV = 2; }));
+  if (!needTempo && !needChapters) return;
+  if (needTempo) running.tempo.add(id);
+  if (needChapters) running.chapters.add(id);
+  renderCounts(); renderMarks();
+  let level = null;
+  try {
+    const r = await detectTempo(blob);
+    level = r.level;
+    running.tempo.delete(id);
+    if (needTempo) await patchMeta(id, (m) => Object.assign(m.counts, { bpm: r.bpm, offset: r.offset, confidence: r.confidence }));
+  } catch (err) { console.warn("Analyse du son impossible", err); }
+  running.tempo.delete(id);
+  if (needChapters) {
+    let limits = [];
+    try {
+      const duration = meta.duration || (await snapshot(blob, 0)).duration;
+      ({ limits } = await detectChapters(blob, duration, level));
+    } catch (err) { console.warn("Chapitres non détectés", err); }
+    running.chapters.delete(id);
+    await patchMeta(id, (m) => {
+      m.chapters = { done: true };
+      if (limits.length && !m.marks.length) m.marks = [0, ...limits].map((t, i) => ({ t, label: `Partie ${i + 1}`, auto: true }));
+    });
+  }
+  if (current?.id === id) { renderCounts(); renderMarks(); }
+}
+
+// Notes de la vidéo, enregistrées au fil de la frappe
 $("#notes").addEventListener("input", () => {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => { current.notes = $("#notes").value; save(); }, 400);
+  const meta = current, text = $("#notes").value;
+  saveTimer = setTimeout(() => { meta.notes = text; save(meta); }, 400);
 });
 
-// État et révision espacée : Difficile → demain, Ça va → intervalle doublé, Facile → triplé.
-function renderStatus() {
-  $$("#status button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.status === current.status));
-  const r = current.review;
-  $("#review-info").textContent = r.last
-    ? `Révisée ${r.count} fois, dernière le ${fmtDate(r.last)}. Prochaine : ${r.due <= today() ? "aujourd'hui" : `le ${fmtDate(r.due)}`}.`
-    : "Pas encore révisée.";
+// ---------- Révision du cours ----------
+// Le niveau, l'état et la révision espacée s'appliquent à toutes les vidéos du cours.
+
+const levelSelect = $("#course-level");
+levelSelect.innerHTML = `<option value="">À préciser</option>` + LEVELS.map((l) => `<option>${l}</option>`).join("");
+
+function renderCourse() {
+  levelSelect.value = course.level === NO_LEVEL ? "" : course.level;
+  $$("#status button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.status === course.status));
+  const r = course.review, n = course.videos.length;
+  $("#review-info").textContent = (r?.last
+    ? `Révisé ${r.count} fois, dernière le ${fmtDate(r.last)}. Prochaine révision : ${r.due <= today() ? "aujourd'hui" : `le ${fmtDate(r.due)}`}.`
+    : "Pas encore révisé.") + (n > 1 ? ` S'applique aux ${n} vidéos du cours.` : "");
 }
-$$("#status button").forEach((b) => b.addEventListener("click", async () => {
-  current.status = b.dataset.status; await save(); renderStatus();
-}));
-$$("[data-review]").forEach((b) => b.addEventListener("click", async () => {
-  const r = current.review, kind = b.dataset.review;
-  r.interval = kind === "hard" ? 1 : kind === "ok" ? Math.max(2, r.interval * 2) : Math.max(4, r.interval * 3);
-  r.count++; r.last = today(); r.due = addDays(r.last, r.interval);
-  if (kind === "easy" && current.status === "a-travailler") current.status = "en-cours";
-  await save(); renderStatus();
+async function updateCourse(fn) {
+  for (const m of course.videos) { fn(m); await save(m); }
+  metas = await allMeta();
+  const ids = course.videos.map((v) => v.id);
+  current = metas.find((m) => m.id === current.id);
+  course = groupCourses(metas.filter((m) => m.hasVideo)).find((c) => c.videos.some((v) => v.id === current.id)) ||
+    { ...course, videos: metas.filter((m) => ids.includes(m.id)) };
+  renderHeader(); renderSiblings(); renderCourse();
+}
+levelSelect.addEventListener("change", () => {
+  const level = levelSelect.value;
+  updateCourse((m) => (m.level = level));
+  toast(level ? `Cours rangé en ${level}` : "Niveau retiré");
+});
+$$("#status button").forEach((b) => b.addEventListener("click", () => updateCourse((m) => (m.status = b.dataset.status))));
+// Difficile → demain, Ça va → intervalle doublé, Facile → triplé.
+$$("[data-review]").forEach((b) => b.addEventListener("click", () => {
+  const kind = b.dataset.review, base = { ...(course.review || { interval: 0, count: 0 }) };
+  const interval = kind === "hard" ? 1 : kind === "ok" ? Math.max(2, base.interval * 2) : Math.max(4, base.interval * 3);
+  const review = { interval, count: (base.count || 0) + 1, last: today(), due: addDays(today(), interval) };
+  updateCourse((m) => {
+    m.review = { ...review };
+    if (kind === "easy" && m.status === "a-travailler") m.status = "en-cours";
+  });
+  toast(`Prochaine révision ${interval === 1 ? "demain" : `dans ${interval} jours`}`);
 }));
 
 // ---------- Barre de défilement ----------
@@ -335,13 +591,17 @@ scrub.addEventListener("input", () => {
 video.addEventListener("loadedmetadata", () => {
   scrub.max = video.duration || 1;
   $("#t-dur").textContent = fmtTime(video.duration);
+  if (current) {
+    applyMirror();
+    if (!current.duration && video.duration) { current.duration = video.duration; save(); renderHeader(); }
+  }
   renderTicks(); renderCounts();
 });
 const pct = (t) => `${(100 * t) / (video.duration || 1)}%`;
 
 function renderTicks() {
   if (!current || !video.duration) return;
-  $("#scrub-ticks").innerHTML = current.marks.map((k) => `<i style="left:${pct(k.t)}"></i>`).join("");
+  $("#scrub-ticks").innerHTML = current.marks.filter((k) => k.t > 0.5).map((k) => `<i style="left:${pct(k.t)}"></i>`).join("");
   $("#scrub-bands").innerHTML = blocks().map((b) =>
     `<i class="${b.n % 2 ? "odd" : ""}" style="left:${pct(b.start)};width:${pct(b.end - b.start)}"></i>`).join("");
 }
@@ -409,7 +669,7 @@ $("#btn-tap").addEventListener("click", () => {
     const gaps = list.slice(1).map((t, i) => t - list[i]).sort((a, b) => a - b);
     const median = gaps[Math.floor(gaps.length / 2)];
     // Régression linéaire sur les appuis : tempo et position du « un » plus précis qu'avec le premier appui seul.
-    const n = list.length, idx = list.map((t, i) => Math.round((t - list[0]) / median));
+    const n = list.length, idx = list.map((t) => Math.round((t - list[0]) / median));
     const mx = idx.reduce((s, v) => s + v, 0) / n, my = list.reduce((s, v) => s + v, 0) / n;
     const slope = idx.reduce((s, v, i) => s + (v - mx) * (list[i] - my), 0) / idx.reduce((s, v) => s + (v - mx) ** 2, 0) || median;
     await placeOne(my - slope * mx, Math.round((60 / slope) * 10) / 10);
@@ -435,21 +695,21 @@ function jumpBlock(dir) {
   let i = cur ? cur.n - 1 : -1;
   if (dir < 0 && cur && video.currentTime - cur.start > 0.6) i += 1; // d'abord revenir au début du bloc en cours
   const target = list[Math.min(list.length - 1, Math.max(0, i + dir))];
-  if (loop.by8) setLoop(target.start, target.end, true);
+  if (loop.by8) setLoop(target.start, target.end, { by8: true });
   else video.currentTime = target.start;
 }
 $("#btn-prev8").addEventListener("click", () => jumpBlock(-1));
 $("#btn-next8").addEventListener("click", () => jumpBlock(1));
 $("#btn-loop8").addEventListener("click", () => {
-  if (loop.by8) { setLoop(null, null); return; }
+  if (loop.by8 && loop.on) { setLoop(null, null); return; }
   const b = blockAt(video.currentTime) || blocks()[0];
-  if (b) { setLoop(b.start, b.end, true); video.play(); }
+  if (b) { setLoop(b.start, b.end, { by8: true }); video.play(); }
 });
 $("#blocks").addEventListener("click", (e) => {
   const chip = e.target.closest("[data-block]");
   if (!chip) return;
   const b = blocks()[+chip.dataset.block];
-  if (loop.by8) setLoop(b.start, b.end, true); else video.currentTime = b.start;
+  if (loop.by8 && loop.on) setLoop(b.start, b.end, { by8: true }); else video.currentTime = b.start;
 });
 $("#sections").addEventListener("click", async (e) => {
   const b = e.target.closest("button");
@@ -462,38 +722,24 @@ $("#sections").addEventListener("click", async (e) => {
 function renderCounts() {
   if (!current) return;
   const c = current.counts, list = anchors(), bl = blocks();
-  $("#bpm-info").textContent = c.analysing ? "Analyse du rythme…" : c.bpm ? `Tempo détecté : ${Math.round(c.bpm)} BPM` : "";
+  $("#bpm-info").textContent = c.bpm ? `· musique à ${Math.round(c.bpm)} BPM` : "";
   $("#counts-tools").hidden = list.length === 0;
   $("#count-overlay").hidden = list.length === 0;
-  $("#counts-help").textContent = list.length ? "" :
-    "Lancez la vidéo et appuyez sur « Le 1 est ici » quand le prof dit « un » (ou tapez chaque temps). La vidéo est alors découpée en blocs de 8 temps.";
+  $("#counts-help").textContent = running.tempo.has(current.id) ? "Analyse du rythme…" : list.length
+    ? "Le compte s'affiche sur la vidéo. Si les temps ne tombent pas juste, ouvrez « Ajuster la grille »."
+    : "Lancez la vidéo et appuyez sur « Le 1 est ici » quand le prof dit « un » (ou tapez chaque temps). La vidéo est alors découpée en blocs de 8 temps.";
   const a = anchorAt(video.currentTime);
   $("#bpm-val").textContent = a ? `${Math.round(a.bpm)} BPM` : "";
   $("#blocks").innerHTML = bl.map((b, i) => `<button class="chip" data-block="${i}">${b.n}</button>`).join("");
   $("#sections").innerHTML = list.length > 1 || (list[0] && list[0].t > 1) ? list.map((s, i) => `
-    <li><button class="time" data-go="${i}">${fmtTime(s.t)}</button><span>« 1 » · ${Math.round(s.bpm)} BPM</span>
-    <button class="icon small" data-del="${i}" title="Supprimer cette section">×</button></li>`).join("") : "";
+    <li><button class="time" data-go="${i}">${fmtTime(s.t)}</button><span>« 1 » à ${Math.round(s.bpm)} BPM</span>
+    <button class="icon small" data-del="${i}" title="Supprimer ce « 1 »">×</button></li>`).join("") : "";
   $("#count-dots").innerHTML = "<i></i>".repeat(8);
   lastShown = {};
   renderTicks(); renderLoopBand();
 }
 
-async function analyseTempo(meta, blob) {
-  if (!blob || meta.counts.analysing) return;
-  meta.counts.analysing = true;
-  renderCounts();
-  try {
-    const r = await detectTempo(blob);
-    Object.assign(meta.counts, { bpm: r.bpm, offset: r.offset, confidence: r.confidence });
-  } catch (err) {
-    console.warn("Analyse du rythme impossible", err);
-  }
-  delete meta.counts.analysing;
-  await save(meta);
-  if (current && current.id === meta.id) renderCounts();
-}
-
-// ---------- Boucle d'affichage (position, compte en cours, boucle A-B) ----------
+// ---------- Boucle d'affichage (position, compte en cours, chapitre, boucle) ----------
 
 let lastShown = {};
 (function tick() {
@@ -503,6 +749,13 @@ let lastShown = {};
     if (!dragging) scrub.value = t;
     const label = fmtTime(t);
     if (lastShown.label !== label) { $("#t-cur").textContent = label; lastShown.label = label; }
+    const ch = current.marks.length ? chapterAt(t) : null;
+    const chKey = ch ? `${ch.start}-${ch.label}` : "";
+    if (chKey !== lastShown.ch) {
+      lastShown.ch = chKey;
+      $("#chapter-chip").textContent = ch ? ch.label : "";
+      $$("#marks li").forEach((li, i) => li.classList.toggle("now", !!ch && ch.i === i));
+    }
     const c = countAt(t);
     const key = c ? `${c.block.n}-${c.count}` : "";
     if (key !== lastShown.count) {
@@ -510,7 +763,7 @@ let lastShown = {};
       $("#count-overlay").classList.toggle("off", !c);
       $("#count-num").textContent = c ? c.count : "";
       $$("#count-dots i").forEach((d, i) => d.classList.toggle("on", !!c && i < c.count));
-      $$("#blocks .chip").forEach((ch) => ch.setAttribute("aria-pressed", !!c && +ch.dataset.block === c.block.n - 1));
+      $$("#blocks .chip").forEach((chip) => chip.setAttribute("aria-pressed", !!c && +chip.dataset.block === c.block.n - 1));
       const a = anchorAt(t);
       $("#bpm-val").textContent = a ? `${Math.round(a.bpm)} BPM` : "";
     }
@@ -532,21 +785,22 @@ document.addEventListener("keydown", (e) => {
   if ($("#player").hidden || e.target.closest("input, textarea, select, dialog")) return;
   const keys = {
     " ": togglePlay, ArrowLeft: () => seek(e.shiftKey ? -5 : -1), ArrowRight: () => seek(e.shiftKey ? 5 : 1),
-    m: () => $("#btn-mirror").click(), u: () => $("#btn-one").click(), t: () => $("#btn-tap").click(),
-    ArrowUp: () => jumpBlock(1), ArrowDown: () => jumpBlock(-1), a: () => $("#btn-a").click(), b: () => $("#btn-b").click(), l: () => $("#btn-loop").click(),
+    m: () => $("#btn-mirror").click(), u: () => $("#btn-one").click(), t: () => $("#btn-tap").click(), v: () => $("#btn-speed").click(),
+    ArrowUp: () => jumpBlock(1), ArrowDown: () => jumpBlock(-1), a: () => $("#btn-a").click(), b: () => $("#btn-b").click(),
+    l: () => $("#btn-loopbar").click(), c: () => $("#btn-mark").click(),
   };
   if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
 });
 
-// ---------- Fiche ----------
+// ---------- Fiche d'une vidéo ----------
 
 const dlg = $("#edit"), form = $("#edit-form");
 form.elements.style.innerHTML = STYLES.map((s) => `<option>${s}</option>`).join("");
-form.elements.level.innerHTML = `<option value="">—</option>` + LEVELS.map((l) => `<option>${l}</option>`).join("");
+form.elements.level.innerHTML = `<option value="">À préciser</option>` + LEVELS.map((l) => `<option>${l}</option>`).join("");
 
 $("#btn-edit").addEventListener("click", () => {
   const f = form.elements;
-  f.title.value = current.title; f.title.placeholder = displayTitle({ ...current, title: "" }); f.style.value = current.style; f.level.value = current.level;
+  f.title.value = current.title; f.style.value = current.style; f.level.value = current.level;
   f.date.value = current.date; f.tags.value = current.tags.join(", ");
   $("#edit-file").textContent = current.fileName;
   dlg.showModal();
@@ -559,16 +813,16 @@ dlg.addEventListener("close", async () => {
     tags: f.tags.value.split(",").map((t) => t.trim()).filter(Boolean),
   });
   await save();
-  $("#p-title").textContent = displayTitle(current);
+  openPlayer(current.id); // le cours de la vidéo a pu changer (date, niveau)
 });
 $("#btn-delete").addEventListener("click", async () => {
-  if (!confirm(`Supprimer « ${displayTitle(current)} » de l'appli ? Le fichier d'origine n'est pas touché, mais les repères et notes sont perdus.`)) return;
+  if (!confirm(`Supprimer cette vidéo de l'appli ? Le fichier d'origine n'est pas touché, mais ses chapitres et notes sont perdus.`)) return;
   await removeVideo(current.id);
   dlg.close();
   location.hash = "";
 });
 
-// ---------- Menu : export / import des notes ----------
+// ---------- Menu : dossier, export / import des notes ----------
 
 $("#btn-menu").addEventListener("click", async () => {
   const menu = $("#menu");
@@ -582,6 +836,7 @@ $("#btn-menu").addEventListener("click", async () => {
 });
 $("#menu").addEventListener("click", (e) => {
   const action = e.target.dataset.action;
+  if (action === "pick-folder") { $("#menu").hidden = true; pickFolder(); }
   if (action === "export") exportData();
   if (action === "import-data") $("#data-input").click();
   if (action === "import-folder") $("#folder-input").click();

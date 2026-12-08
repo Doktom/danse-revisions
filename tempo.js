@@ -1,6 +1,7 @@
 // Détection du tempo et de la grille des temps à partir du son de la vidéo.
 // On mesure les attaques (musique, appuis, voix qui compte), puis on cherche la période qui se répète le mieux.
 // Le « 1 » ne peut pas être deviné : c'est l'utilisateur qui le pose (« Le 1 est ici »).
+// Renvoie aussi le volume sonore au fil de la vidéo (level), utilisé pour les chapitres.
 
 const RATE = 11025;   // échantillonnage réduit : suffisant pour le rythme, léger en mémoire
 const HOP = 128;      // ~11,6 ms par pas d'analyse
@@ -61,7 +62,19 @@ export async function detectTempo(blob) {
   const mean = scores.reduce((t, o) => t + o.s, 0) / scores.length;
   const confidence = Math.min(1, Math.max(0, (best.score / mean - 1) / 3));
 
-  return { bpm: Math.round((60 / period) * 10) / 10, offset: bestPhase.k * dt, confidence: Math.round(confidence * 100) / 100 };
+  // Volume sonore par quart de seconde, pour repérer les pauses de musique (chapitres).
+  const win = RATE / 4, values = [];
+  for (let s = 0; s < x.length; s += win) {
+    let e = 0;
+    const end = Math.min(x.length, s + win);
+    for (let i = s; i < end; i++) e += x[i] * x[i];
+    values.push(Math.sqrt(e / Math.max(1, end - s)));
+  }
+
+  return {
+    bpm: Math.round((60 / period) * 10) / 10, offset: bestPhase.k * dt, confidence: Math.round(confidence * 100) / 100,
+    level: { step: 0.25, values },
+  };
 }
 
 function movingAverage(a, w) {

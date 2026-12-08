@@ -2,28 +2,30 @@
 
 Appli web personnelle pour réviser ses cours de danse en vidéo, sur téléphone comme sur PC.
 
-- **Bibliothèque** : vignettes, recherche (titres, notes, repères, étiquettes), filtres par style, niveau et état, filtre « À réviser aujourd'hui ».
-- **Lecteur** : barre de défilement (blocs de 8 temps, repères et boucle dessinés dessus), ralenti 0,5× / 0,75×, mode miroir, boucle A-B, sauts de ±1 s et ±5 s, écran maintenu allumé.
-- **Comptes de 8** : le tempo est détecté dans le son. On pose le « 1 » d'un geste quand le prof dit « un » (ou on tape chaque temps) : la vidéo est découpée en blocs de 8 temps, le compte en cours s'affiche sur la vidéo, et on navigue ou boucle de 8 en 8. Tempo et calage réglables ; plusieurs sections si le tempo change.
-- **Repères** : marquer le début de chaque passe, y revenir d'un geste, boucler une passe (jusqu'au repère suivant).
-- **Notes** et **fiche** : titre, style, niveau, date du cours, étiquettes. Un fichier nommé « 2026-10-13 Bachata Inter - vidéo 2 [id].mp4 » remplit date, style et niveau ; le titre affiché est alors calculé (« Inter · 13 oct. 2026 · vidéo 2 »).
-- **Import** : « + Vidéos » (sélection multiple) ou, sur PC, menu ⋯ → importer un dossier entier.
-- **Révision espacée** : Difficile → demain, Ça va → intervalle doublé, Facile → triplé.
+- **Bibliothèque par cours** : les vidéos d'une même date et d'un même niveau forment un cours (« Mar. 1 déc. · Avancé · 3 vidéos »). Cours classés par mois, onglets par niveau (Tous, Inter, Avancé, À préciser), recherche (cours, chapitres, notes, étiquettes), carte « À réviser aujourd'hui ».
+- **Lecteur** : la vidéo et ses commandes restent en haut quand on fait défiler. Un appui sur la vidéo = lecture / pause, double appui à gauche / à droite = −5 s / +5 s. Une barre : lecture, vitesse (1× → 0,75× → 0,5×), miroir, boucle du chapitre en cours. Les vidéos du cours sont accessibles d'un geste (Vidéo 1, Vidéo 2…). Écran maintenu allumé.
+- **Miroir retenu pour chaque vidéo** : par défaut activé pour les vidéos en portrait (démo filmée de face), désactivé en paysage (souvent filmée de dos).
+- **Chapitres automatiques** : à la première ouverture, l'appli repère les coupures de montage (image) et les reprises après une pause de musique (son), et découpe la vidéo en « Partie 1 », « Partie 2 »… À renommer d'un appui ; chaque chapitre se boucle. On peut en ajouter, en supprimer, relancer la détection.
+- **Comptes de 8** : le tempo est détecté dans le son. On pose le « 1 » quand le prof dit « un » (ou on tape chaque temps) : la vidéo est découpée en blocs de 8 temps, le compte s'affiche sur la vidéo, on navigue ou boucle de 8 en 8. « Ajuster la grille » : tempo, temps qui tombent trop tôt / trop tard, changements de tempo.
+- **Notes** par vidéo et **fiche** (titre, style, niveau, date, étiquettes). Un fichier nommé « 2026-10-13 Bachata Inter - vidéo 2 [id].mp4 » remplit date, style, niveau et numéro.
+- **Révision du cours** : niveau du cours (s'applique à toutes ses vidéos), état (À travailler, En cours, Acquise), révision espacée (Difficile → demain, Ça va → intervalle doublé, Facile → triplé).
+- **Import** : « + Vidéos » (sélection multiple), menu ⋯ → importer un dossier entier, ou sur PC avec Chrome / Edge : menu ⋯ → choisir le dossier de vidéos, puis bouton « ⟳ Dossier » pour importer les nouvelles en un clic.
 - **Hors ligne** : les vidéos sont copiées dans l'appli (IndexedDB) ; le code est mis en cache par le service worker.
 - **Transfert PC ↔ téléphone** : menu ⋯ → exporter / importer les notes (.json). À la fusion, la fiche modifiée le plus récemment l'emporte.
 
-Les vidéos ne sont jamais dans ce dépôt (voir `.gitignore`) ni envoyées en ligne. Une vidéo est reconnue par sa taille et son nom de fichier : garder les mêmes fichiers sur chaque appareil pour retrouver ses notes.
+Les vidéos ne sont jamais dans ce dépôt (voir `.gitignore`) ni envoyées en ligne. Une vidéo est reconnue par sa taille et son nom de fichier : garder les mêmes fichiers sur chaque appareil pour retrouver ses notes, et renommer un fichier **avant** de l'importer.
 
 ## Lancer en local
 
-Raccourcis clavier dans le lecteur : espace, ← → (±1 s, Maj ±5 s), ↑ ↓ (8 temps), U (« 1 » ici), T (taper les temps), M (miroir), A / B / L (boucle).
-
 Double-clic sur `lancer.cmd` (Node requis), ou `node tools/serve.js` puis http://localhost:8766.
+
+Raccourcis clavier dans le lecteur : espace, ← → (±1 s, Maj ±5 s), ↑ ↓ (8 temps), V (vitesse), M (miroir), L (boucle du chapitre), C (chapitre ici), U (« 1 » ici), T (taper les temps), A / B (boucle libre).
 
 ## Fichiers
 
 - `index.html`, `style.css`, `app.js` : l'interface.
-- `db.js` : stockage IndexedDB (fiches et vidéos), lecture des noms de fichiers.
-- `tempo.js` : détection du tempo et de la grille des temps.
+- `db.js` : stockage IndexedDB (fiches, vidéos, réglages), lecture des noms de fichiers.
+- `tempo.js` : détection du tempo et de la grille des temps, volume sonore.
+- `chapters.js` : chapitres automatiques (coupures de montage, pauses de musique).
 - `sw.js`, `manifest.webmanifest`, `icon-*.png` : appli installable et hors ligne. Changer `CACHE` dans `sw.js` à chaque mise en ligne.
 - `tools/serve.js` : serveur local ; `tools/icons.js` : génère les icônes.

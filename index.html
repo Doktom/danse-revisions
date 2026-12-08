@@ -14,11 +14,12 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Bibliothèque -->
+  <!-- Bibliothèque : un carte par cours (même date, même niveau) -->
   <section id="library" class="view">
     <header class="top">
       <h1>Révisions danse</h1>
       <div class="top-actions">
+        <button id="btn-sync" title="Importer les nouvelles vidéos du dossier" hidden>⟳ Dossier</button>
         <button id="btn-import" class="primary">+ Vidéos</button>
         <button id="btn-menu" class="icon" aria-label="Menu">⋯</button>
       </div>
@@ -28,22 +29,24 @@
     <input id="folder-input" type="file" webkitdirectory multiple hidden>
 
     <div id="menu" class="menu" hidden>
-      <button data-action="import-folder">Importer un dossier de vidéos (PC)</button>
+      <button data-action="pick-folder" hidden>Choisir le dossier de vidéos (synchronisation)</button>
+      <button data-action="import-folder">Importer un dossier de vidéos</button>
       <button data-action="export">Exporter mes notes (.json)</button>
       <button data-action="import-data">Importer des notes (.json)</button>
       <p id="storage-info" class="muted small"></p>
     </div>
 
+    <p id="import-progress" class="banner" hidden></p>
+
     <div class="filters">
-      <input id="search" type="search" placeholder="Chercher une passe, une note…" autocomplete="off">
-      <div class="chips" id="chips-due"></div>
-      <div class="chips" id="chips-style"></div>
-      <div class="chips" id="chips-level"></div>
-      <div class="chips" id="chips-status"></div>
+      <div class="tabs" id="level-tabs" role="tablist" aria-label="Niveau"></div>
+      <input id="search" type="search" placeholder="Chercher un cours, une passe, une note…" autocomplete="off">
     </div>
 
-    <p id="import-progress" class="banner" hidden></p>
-    <ul id="list" class="list"></ul>
+    <button id="due-card" class="due-card" aria-pressed="false" hidden></button>
+    <div id="courses"></div>
+    <p id="no-result" class="muted center" hidden>Aucun cours ne correspond.</p>
+
     <div id="empty" class="empty" hidden>
       <p>Aucune vidéo pour l'instant.</p>
       <p class="muted">Appuyez sur <b>+ Vidéos</b> et choisissez vos vidéos de cours (OneDrive, galerie ou fichiers).
@@ -52,64 +55,77 @@
     <p id="missing" class="muted small center" hidden></p>
   </section>
 
-  <!-- Lecteur -->
+  <!-- Lecteur : les vidéos d'un cours -->
   <section id="player" class="view" hidden>
-    <header class="top">
+    <header class="top player-top">
       <button id="btn-back" class="icon" aria-label="Retour">‹</button>
-      <h2 id="p-title" class="ellipsis"></h2>
-      <button id="btn-edit" class="icon" aria-label="Modifier la fiche">✎</button>
+      <div class="titles">
+        <h2 id="p-title" class="ellipsis"></h2>
+        <span id="p-sub" class="muted small ellipsis"></span>
+      </div>
+      <button id="btn-edit" class="icon" aria-label="Fiche de la vidéo">✎</button>
     </header>
 
-    <div class="stage">
-      <video id="video" playsinline webkit-playsinline preload="metadata"></video>
-      <div id="count-overlay" class="count-overlay" hidden>
-        <span id="count-num"></span>
-        <span id="count-dots" class="dots"></span>
-      </div>
-    </div>
-
-    <div class="scrub">
-      <span id="t-cur" class="time-label">0:00</span>
-      <div class="scrub-track">
-        <div id="scrub-bands" class="scrub-bands"></div>
-        <div id="scrub-loop" class="scrub-loop" hidden></div>
-        <div id="scrub-ticks" class="scrub-ticks"></div>
-        <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position dans la vidéo">
-      </div>
-      <span id="t-dur" class="time-label">0:00</span>
-    </div>
-
-    <div class="controls">
-      <div class="row">
-        <button data-seek="-5">−5 s</button>
-        <button data-seek="-1">−1 s</button>
-        <button id="btn-play" class="primary wide">Lecture</button>
-        <button data-seek="1">+1 s</button>
-        <button data-seek="5">+5 s</button>
-      </div>
-      <div class="row">
-        <span class="label">Vitesse</span>
-        <div class="seg" id="speeds">
-          <button data-speed="0.5">0,5×</button>
-          <button data-speed="0.75">0,75×</button>
-          <button data-speed="1">1×</button>
+    <div class="sticky-player">
+      <div class="stage" id="stage">
+        <video id="video" playsinline webkit-playsinline preload="metadata"></video>
+        <div id="count-overlay" class="count-overlay" hidden>
+          <span id="count-num"></span>
+          <span id="count-dots" class="dots"></span>
         </div>
-        <button id="btn-mirror" class="toggle" aria-pressed="false">Miroir</button>
+        <span id="chapter-chip" class="chapter-chip" hidden></span>
+        <span id="seek-flash" class="seek-flash"></span>
+        <span id="play-hint" class="play-hint">▶</span>
       </div>
-      <div class="row">
-        <span class="label">Boucle</span>
-        <button id="btn-a">A</button>
-        <button id="btn-b">B</button>
-        <button id="btn-loop" class="toggle" aria-pressed="false">Boucler</button>
-        <span id="loop-info" class="muted small"></span>
+
+      <div class="scrub">
+        <span id="t-cur" class="time-label">0:00</span>
+        <div class="scrub-track">
+          <div id="scrub-bands" class="scrub-bands"></div>
+          <div id="scrub-loop" class="scrub-loop" hidden></div>
+          <div id="scrub-ticks" class="scrub-ticks"></div>
+          <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position dans la vidéo">
+        </div>
+        <span id="t-dur" class="time-label">0:00</span>
+      </div>
+
+      <div class="bar">
+        <button id="btn-play" class="primary" aria-label="Lecture">▶</button>
+        <button id="btn-speed" title="Vitesse (0,5× / 0,75× / 1×)">1×</button>
+        <button id="btn-mirror" aria-pressed="false" title="Miroir">⇋ Miroir</button>
+        <button id="btn-loopbar" aria-pressed="false" title="Boucler le chapitre en cours">↻ Boucle</button>
       </div>
     </div>
 
-    <div class="panel" id="counts-panel">
-      <div class="panel-head">
-        <h3>Comptes de 8</h3>
-        <span id="bpm-info" class="muted small"></span>
+    <div id="siblings" class="siblings" hidden></div>
+
+    <nav class="tabs ptabs" role="tablist">
+      <button role="tab" data-tab="chapters" aria-selected="true">Chapitres</button>
+      <button role="tab" data-tab="counts" aria-selected="false">Comptes</button>
+      <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
+      <button role="tab" data-tab="review" aria-selected="false">Révision</button>
+    </nav>
+
+    <!-- Chapitres -->
+    <div class="panel" data-panel="chapters">
+      <ul id="marks" class="marks"></ul>
+      <p id="marks-info" class="muted small"></p>
+      <div class="row">
+        <button id="btn-mark" class="primary">+ Chapitre ici</button>
+        <button id="btn-redetect" title="Relancer la détection automatique">Détecter</button>
       </div>
+      <details class="more">
+        <summary>Boucle libre (A → B)</summary>
+        <div class="row">
+          <button id="btn-a">A</button>
+          <button id="btn-b">B</button>
+          <button id="btn-loop" aria-pressed="false">Boucler A → B</button>
+        </div>
+      </details>
+    </div>
+
+    <!-- Comptes de 8 -->
+    <div class="panel" data-panel="counts" hidden>
       <div class="row">
         <button id="btn-one" class="primary">Le « 1 » est ici</button>
         <button id="btn-tap">Taper les temps</button>
@@ -118,63 +134,66 @@
       <div id="counts-tools" hidden>
         <div class="row">
           <button id="btn-prev8">◀ 8 temps</button>
-          <button id="btn-loop8" aria-pressed="false" title="Boucler ces 8 temps">Boucler 8</button>
+          <button id="btn-loop8" aria-pressed="false" title="Boucler ces 8 temps">↻ 8 temps</button>
           <button id="btn-next8">8 temps ▶</button>
         </div>
-        <div class="row tune">
-          <button data-bpm="-1" class="mini" title="Tempo plus lent">−</button>
-          <span id="bpm-val" class="value"></span>
-          <button data-bpm="1" class="mini" title="Tempo plus rapide">+</button>
-          <span class="spacer"></span>
-          <button data-nudge="-0.04" class="mini" title="Grille plus tôt">◂</button>
-          <span class="label">Calage</span>
-          <button data-nudge="0.04" class="mini" title="Grille plus tard">▸</button>
-        </div>
         <div id="blocks" class="chips blocks"></div>
-        <ul id="sections" class="marks"></ul>
+        <details class="more">
+          <summary>Ajuster la grille <span id="bpm-info" class="muted small"></span></summary>
+          <div class="row tune">
+            <span class="label">Tempo</span>
+            <button data-bpm="-1" class="mini" title="Plus lent">−</button>
+            <span id="bpm-val" class="value"></span>
+            <button data-bpm="1" class="mini" title="Plus rapide">+</button>
+          </div>
+          <div class="row tune">
+            <span class="label">Les temps tombent</span>
+            <button data-nudge="-0.04" class="mini" title="Décaler la grille plus tôt">trop tard</button>
+            <button data-nudge="0.04" class="mini" title="Décaler la grille plus tard">trop tôt</button>
+          </div>
+          <ul id="sections" class="marks"></ul>
+        </details>
       </div>
     </div>
 
-    <div class="panel">
-      <div class="panel-head">
-        <h3>Repères</h3>
-        <button id="btn-mark" class="primary">+ Repère ici</button>
+    <!-- Notes -->
+    <div class="panel" data-panel="notes" hidden>
+      <textarea id="notes" rows="6" placeholder="Comptes, guidage, points à travailler…"></textarea>
+      <p class="muted small">Notes de cette vidéo, enregistrées automatiquement.</p>
+    </div>
+
+    <!-- Révision du cours -->
+    <div class="panel" data-panel="review" hidden>
+      <label class="field">Niveau du cours
+        <select id="course-level"></select>
+      </label>
+      <div class="field">
+        <span>Où j'en suis</span>
+        <div class="seg" id="status">
+          <button data-status="a-travailler">À travailler</button>
+          <button data-status="en-cours">En cours</button>
+          <button data-status="acquise">Acquise</button>
+        </div>
       </div>
-      <form id="mark-form" class="inline-form" hidden>
-        <input id="mark-label" placeholder="Nom de la passe" autocomplete="off">
-        <button type="submit" class="primary">OK</button>
-      </form>
-      <ul id="marks" class="marks"></ul>
-      <p id="marks-empty" class="muted small">Ajoutez un repère au début de chaque passe pour y revenir d'un geste.</p>
-    </div>
-
-    <div class="panel">
-      <h3>Notes</h3>
-      <textarea id="notes" rows="4" placeholder="Comptes, guidage, points à travailler…"></textarea>
-    </div>
-
-    <div class="panel">
-      <h3>Révision</h3>
-      <div class="seg" id="status">
-        <button data-status="a-travailler">À travailler</button>
-        <button data-status="en-cours">En cours</button>
-        <button data-status="acquise">Acquise</button>
+      <div class="field">
+        <span>J'ai révisé ce cours, c'était…</span>
+        <div class="seg">
+          <button data-review="hard">Difficile</button>
+          <button data-review="ok">Ça va</button>
+          <button data-review="easy">Facile</button>
+        </div>
       </div>
       <p class="muted small" id="review-info"></p>
-      <div class="row">
-        <span class="label">J'ai révisé :</span>
-        <button data-review="hard">Difficile</button>
-        <button data-review="ok">Ça va</button>
-        <button data-review="easy">Facile</button>
-      </div>
     </div>
   </section>
 
-  <!-- Fiche -->
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- Fiche d'une vidéo -->
   <dialog id="edit">
     <form id="edit-form" method="dialog">
       <h3>Fiche de la vidéo</h3>
-      <label>Titre <input name="title" placeholder="Automatique : niveau et date"></label>
+      <label>Titre <input name="title" placeholder="Automatique : date et niveau"></label>
       <div class="grid2">
         <label>Style
           <select name="style"></select>
