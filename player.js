@@ -4,22 +4,32 @@ import { getBlob } from "./db.js";
 import { state, load, courseOf, courseView, videosOf, videoLabel, momentOf } from "./model.js";
 import { refresh } from "./library.js";
 import { frame } from "./importer.js";
-import { video, ps, loop, save, pct } from "./pstate.js";
+import { video, ps, loop, save, pct, backHash } from "./pstate.js";
 import { renderMarks, chapterAt, analyse } from "./marks.js";
 import { renderCounts, blocks, countAt, anchorAt, jumpBlock } from "./counts.js";
 import { renderCourse } from "./review.js";
 import { renderAngles, findAngles, applySwitch } from "./angles.js";
+import { renderPasses } from "./passes.js";
 import { $, $$, esc, toast, fmtTime, danceName, levelName, SPEEDS } from "./util.js";
 
 let objectUrl = "";
 
-export async function openPlayer(id) {
+// `params` (adresse #/v/<id>?start=…&end=…&label=…&play=1&pl=1) : boucle sur un extrait, lecture, enchaînement en cours.
+export async function openPlayer(id, params = {}) {
   // Changement d'angle : on reprend au même instant de la démo, à la même vitesse, avec la même boucle.
   const sw = ps.pendingSwitch?.id === id ? ps.pendingSwitch : null;
   ps.pendingSwitch = null;
+  if (!params.pl) ps.playlist = null;
   await load();
   const v = state.videos.find((x) => x.id === id);
   if (!v) { location.hash = ""; return; }
+  // Même vidéo déjà chargée (extrait d'une passe, passe suivante d'un enchaînement) : on ne recharge pas le fichier.
+  if (!sw && params.start != null && ps.current?.id === id && objectUrl) {
+    refreshView(); renderHeader(); renderSiblings(); renderAngles(); renderPasses(); renderPlaylist();
+    show("player", { keepScroll: true });
+    playRange(+params.start, +params.end, params.label, !!params.play);
+    return;
+  }
   ps.current = v;
   refreshView();
   const blob = await getBlob(id);
@@ -38,11 +48,48 @@ export async function openPlayer(id) {
   applyMirror();
   renderHeader(); renderSiblings();
   $("#notes").value = v.notes || "";
-  renderLoop(); renderMarks(); renderCourse(); renderCounts(); renderAngles();
+  renderLoop(); renderMarks(); renderCourse(); renderCounts(); renderAngles(); renderPasses(); renderPlaylist();
   show("player", { keepScroll: !!sw });
+  if (params.start != null) playRange(+params.start, +params.end, params.label, !!params.play);
   analyse(v, blob);
   findAngles(v);
 }
+
+// Boucle sur un extrait (une passe), dès que la vidéo est prête.
+export function playRange(start, end, label = "", play = false) {
+  const go = () => {
+    const d = video.duration || end;
+    setLoop(Math.max(0, start), Math.min(end, d), { label });
+    if (play) video.play().catch(() => {});
+  };
+  if (video.readyState >= 1) go(); else video.addEventListener("loadedmetadata", go, { once: true });
+}
+
+// ---------- Enchaînement joué à la suite ----------
+// Chaque passe tourne une fois, puis on passe à la suivante (même vidéo : sans recharger ; sinon on ouvre l'autre vidéo).
+
+export function playItem(i) {
+  const pl = ps.playlist;
+  if (!pl?.items.length) return;
+  pl.i = (i + pl.items.length) % pl.items.length;
+  const it = pl.items[pl.i];
+  location.hash = `#/v/${encodeURIComponent(it.videoId)}?${new URLSearchParams({ start: it.start, end: it.end, label: it.label, play: 1, pl: 1, n: Date.now() % 1e6 })}`;
+}
+export function renderPlaylist() {
+  const pl = ps.playlist, bar = $("#playlist-bar");
+  bar.hidden = !pl;
+  if (!pl) return;
+  bar.innerHTML = `<span class="ellipsis"><b>${esc(pl.title)}</b> · ${pl.i + 1}/${pl.items.length} · ${esc(pl.items[pl.i].label)}</span>
+    <button class="mini" data-pl="-1" aria-label="Passe précédente">‹</button>
+    <button class="mini" data-pl="1" aria-label="Passe suivante">›</button>
+    <button class="mini" data-pl="stop" aria-label="Arrêter l'enchaînement">✕</button>`;
+}
+$("#playlist-bar").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-pl]");
+  if (!b) return;
+  if (b.dataset.pl === "stop") { ps.playlist = null; loop.on = false; renderLoop(); renderPlaylist(); return; }
+  playItem(ps.playlist.i + +b.dataset.pl);
+});
 
 // Recalcule la vue du cours de la vidéo affichée (après un changement de niveau, de date…).
 export function refreshView() {
@@ -71,11 +118,13 @@ export function renderSiblings() {
 export function show(view, { keepScroll = false } = {}) {
   $("#library").hidden = view !== "library";
   $("#player").hidden = view !== "player";
-  if (view === "library") { video.pause(); refresh(); }
+  $("#sheet").hidden = view !== "sheet";
+  if (view !== "player") { video.pause(); ps.playlist = null; }
+  if (view === "library") refresh();
   if (!keepScroll) window.scrollTo(0, 0);
 }
 
-$("#btn-back").addEventListener("click", () => { location.hash = ""; });
+$("#btn-back").addEventListener("click", () => { location.hash = backHash(); });
 
 // Onglets du lecteur
 $(".ptabs").addEventListener("click", (e) => {
@@ -175,7 +224,9 @@ $("#btn-loopbar").addEventListener("click", () => {
   video.play();
 });
 function checkLoop() {
-  if (loop.on && !video.paused && (video.currentTime >= loop.b || video.currentTime < loop.a - 0.5)) video.currentTime = loop.a;
+  if (!loop.on || video.paused) return;
+  if (ps.playlist && video.currentTime >= loop.b) { loop.on = false; playItem(ps.playlist.i + 1); return; }
+  if (video.currentTime >= loop.b || video.currentTime < loop.a - 0.5) video.currentTime = loop.a;
 }
 
 // ---------- Barre de défilement ----------
@@ -200,7 +251,7 @@ video.addEventListener("loadedmetadata", () => {
     scrub.max = video.duration; $("#t-dur").textContent = fmtTime(video.duration);
     const v = ps.current;
     if (v && (!v.duration || !isFinite(v.duration))) { v.duration = video.duration; save(v); renderHeader(); }
-    renderTicks(); renderCounts();
+    renderTicks(); renderCounts(); renderPasses();
   });
   video.currentTime = 1e9;
 });
@@ -275,7 +326,7 @@ document.addEventListener("keydown", (e) => {
     " ": togglePlay, ArrowLeft: () => seek(e.shiftKey ? -5 : -1), ArrowRight: () => seek(e.shiftKey ? 5 : 1),
     m: () => $("#btn-mirror").click(), u: () => $("#btn-one").click(), t: () => $("#btn-tap").click(), v: () => $("#btn-speed").click(),
     ArrowUp: () => jumpBlock(1), ArrowDown: () => jumpBlock(-1), a: () => $("#btn-a").click(), b: () => $("#btn-b").click(),
-    l: () => $("#btn-loopbar").click(), c: () => $("#btn-mark").click(),
+    l: () => $("#btn-loopbar").click(), c: () => $("#btn-mark").click(), p: () => $("#btn-new-pass").click(),
   };
   if (keys[e.key]) { e.preventDefault(); keys[e.key](); }
 });

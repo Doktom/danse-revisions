@@ -2,9 +2,17 @@
 
 import { blobKeys, getSetting, setSetting } from "./db.js";
 import { state, load, courseViews } from "./model.js";
-import { $, esc, DANCES, LEVELS, NO_LEVEL, STATUSES, danceName, levelName, fmtDate, fmtMinutes, asDate, cap, plural } from "./util.js";
+import { renderCatalogue } from "./catalogue.js";
+import { $, $$, esc, DANCES, LEVELS, NO_LEVEL, STATUSES, danceName, levelName, fmtDate, fmtMinutes, asDate, cap, plural } from "./util.js";
 
-const filters = { q: "", due: false, level: "" };
+const filters = { q: "", due: false, level: "", tab: "cours" };
+const TAB_HASH = { cours: "", passes: "#/passes", enchainements: "#/enchainements" };
+const PLACEHOLDER = { cours: "Chercher un cours, une passe, une note…", passes: "Chercher une passe, une étiquette, une note…", enchainements: "Chercher un enchaînement…" };
+
+// Rubrique affichée (Cours, Passes, Enchaînements) : suivie par l'adresse.
+export function setTab(tab) {
+  if (filters.tab !== tab) { filters.tab = tab; filters.q = ""; $("#search").value = ""; }
+}
 let lostIds = new Set(); // vidéos dont le fichier n'est plus dans le stockage du navigateur
 let danceLoaded = false;
 
@@ -24,6 +32,20 @@ export function renderLibrary() {
 
   const all = courseViews({ dance: state.dance });
   const anyVideo = state.videos.some((v) => v.hasVideo);
+
+  // Rubriques
+  const section = filters.tab, courses = section === "cours";
+  $$("#main-tabs [data-go]").forEach((b) => b.setAttribute("aria-selected", b.dataset.go === TAB_HASH[section]));
+  $("#search").placeholder = PLACEHOLDER[section];
+  $("#catalogue").hidden = courses;
+  for (const sel of ["#courses", "#level-tabs", "#due-card", "#no-result", "#empty-dance", "#missing"]) if (!courses) $(sel).hidden = true;
+  $("#courses").hidden = !courses;
+  if (!courses) {
+    $(".filters").hidden = false;
+    $("#empty").hidden = true;
+    renderCatalogue(section, filters.q);
+    return;
+  }
 
   // Onglets de niveau
   const levels = [...LEVELS, NO_LEVEL].filter((l) => all.some((c) => c.level === l));
@@ -45,7 +67,8 @@ export function renderLibrary() {
   const shown = inLevel
     .filter((c) => !filters.due || c.due)
     .filter((c) => !q || [c.title, fmtDate(c.date), levelName(c.level), danceName(c.dance), c.course.notes, ...c.videos.flatMap((m) =>
-      [m.title, m.notes, m.fileName, ...(m.tags || []), ...(m.marks || []).map((k) => k.label)])].join(" ").toLowerCase().includes(q));
+      [m.title, m.notes, m.fileName, ...(m.tags || []), ...(m.marks || []).map((k) => k.label)]),
+      ...state.passes.filter((p) => p.clips.some((x) => c.videos.some((m) => m.id === x.videoId))).map((p) => p.name)].join(" ").toLowerCase().includes(q));
 
   // Regroupement par mois
   const months = new Map();
@@ -89,6 +112,10 @@ function courseCard(c) {
     </a></li>`;
 }
 
+$("#main-tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-go]");
+  if (b) location.hash = b.dataset.go;
+});
 $("#dance-tabs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-dance]");
   if (!b || b.dataset.dance === state.dance) return;

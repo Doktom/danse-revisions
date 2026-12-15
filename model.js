@@ -233,6 +233,7 @@ export const includeVideo = (id, fileName) => isExcluded(id) ? setExcluded(id, f
 
 export async function deleteVideo(v, { exclude = true } = {}) {
   if (exclude) await setExcluded(v.id, v.fileName, false);
+  await dropClipsOf(v);
   await delBlob(v.id);
   await removeRecord("meta", v.id);
   const m = momentOf(v);
@@ -244,18 +245,77 @@ export async function deleteVideo(v, { exclude = true } = {}) {
   if (c && !state.videos.some((x) => x.courseId === c.id)) await removeRecord("courses", c.id);
 }
 
-// ---------- Passes et enchaînements (catalogue : écrans à venir) ----------
+// ---------- Passes et enchaînements ----------
 
 export function newPass({ dance, name = "", level = "" }) {
   return {
     id: uid("p"), owner: "me", dance: danceId(dance), name, level, tags: [],
-    clips: [],                 // extraits : { momentId, start, end, angle } (en secondes sur l'horloge du moment)
+    // Extraits : { id, videoId (angle conseillé), start, end } en secondes de cette vidéo.
+    // Les autres angles de la même démo s'en déduisent par leur décalage.
+    clips: [],
     notes: { leader: "", follower: "" },
     status: "a-travailler", review: emptyReview(), addedAt: now(),
   };
 }
 export function newSequence({ dance, name = "" }) {
   return { id: uid("s"), owner: "me", dance: danceId(dance), name, passIds: [], notes: "", addedAt: now() };
+}
+export const savePass = (p) => saveRecord("passes", p);
+export const saveSequence = (s) => saveRecord("sequences", s);
+export const newClip = (videoId, start, end) => ({ id: uid("x"), videoId, start: round3(start), end: round3(end), addedAt: now() });
+const round3 = (t) => Math.round(t * 1000) / 1000;
+
+const norm = (s) => String(s || "").trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+export const findPassByName = (dance, name) => state.passes.find((p) => p.dance === dance && norm(p.name) === norm(name));
+export const passesOf = (dance) => state.passes.filter((p) => p.dance === dance);
+export const sequencesOf = (dance) => state.sequences.filter((s) => s.dance === dance);
+export const sequencesWith = (passId) => state.sequences.filter((s) => s.passIds.includes(passId));
+export const clipVideo = (clip) => state.videos.find((v) => v.id === clip.videoId);
+
+// Extrait vu depuis une autre vidéo de la même démo (autre angle) : mêmes instants, décalés. null si elle n'en fait pas partie.
+export function clipOn(clip, v) {
+  if (clip.videoId === v.id) return { start: clip.start, end: clip.end };
+  const src = clipVideo(clip);
+  if (!src || !v.momentId || src.momentId !== v.momentId) return null;
+  const d = angleOffset(src) - angleOffset(v);
+  return { start: round3(clip.start + d), end: round3(clip.end + d) };
+}
+
+// Nombre de phrases de 8 temps d'un extrait, si la vidéo a une grille de comptes (sinon null).
+export function phrasesIn(v, start, end) {
+  const anchors = (v?.counts?.anchors || []).filter((a) => a.t <= start + 0.3).sort((a, b) => b.t - a.t);
+  const a = anchors[0];
+  if (!a?.bpm) return null;
+  // L'extrait doit commencer sur un « 1 » de la grille et durer un nombre entier de phrases.
+  const len = 8 * 60 / a.bpm, k = (start - a.t) / len, n = (end - start) / len;
+  const near = (x) => Math.abs(x - Math.round(x)) < 0.15;
+  return near(k) && near(n) && Math.round(n) >= 1 ? Math.round(n) : null;
+}
+
+// Date du dernier cours où la passe a été vue (pour trier le catalogue).
+export function lastSeen(p) {
+  return p.clips.map((c) => courseOf(clipVideo(c))?.date || "").sort().pop() || "";
+}
+
+export async function deletePass(p) {
+  for (const s of sequencesWith(p.id)) { s.passIds = s.passIds.filter((id) => id !== p.id); await saveSequence(s); }
+  await removeRecord("passes", p.id);
+}
+export const deleteSequence = (s) => removeRecord("sequences", s.id);
+
+// Une vidéo retirée : ses extraits passent sur un autre angle de la même démo s'il y en a un, sinon ils disparaissent.
+async function dropClipsOf(v) {
+  const other = anglesOf(v).find((a) => a.videoId !== v.id)?.video;
+  for (const p of state.passes) {
+    if (!p.clips.some((c) => c.videoId === v.id)) continue;
+    p.clips = p.clips.flatMap((c) => {
+      if (c.videoId !== v.id) return [c];
+      if (!other) return [];
+      const r = clipOn(c, other);
+      return r ? [{ ...c, videoId: other.id, ...r }] : [];
+    });
+    await savePass(p);
+  }
 }
 
 // ---------- Reprise des anciennes données ----------

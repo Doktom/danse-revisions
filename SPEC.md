@@ -92,7 +92,7 @@ Choix du 2026-12-15 : **OneDrive** pour la version 1 (pour moi seul). C'est le p
 1. **Fondations** : découper `app.js` en modules ; nouveau modèle de données (danse, cours, moment, passe, enchaînement) en local ; sélecteur de danse. *Fait le 2026-12-15 (branche `feat/fondations`).*
 2. **OneDrive, pour moi seul** : connexion Microsoft, lecture des vidéos dans OneDrive, fiches synchronisées entre téléphone et PC, cache hors ligne ; reprise des données actuelles.
 3. **Multi-angle** : regroupement en moments, alignement automatique par la musique, changement d'angle dans le lecteur. *Fait le 2026-12-15 (branche `feat/multi-angle`), avant l'étape 2.*
-4. **Catalogue** : création de passes depuis le lecteur, fiches, recherche, enchaînements.
+4. **Catalogue** : création de passes depuis le lecteur, fiches, recherche, enchaînements. *Fait le 2026-12-15 (branche `feat/catalogue`).*
 5. **Grilles par danse et annotations** sur les temps, par rôle.
 6. **Révision par passe** et mode entraînement.
 7. **Plus tard : partage** (invitations, rôles admin / éditeur / membre, notes personnelles par membre).

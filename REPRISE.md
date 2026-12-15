@@ -1,6 +1,6 @@
 # Reprise
 
-Branche : `feat/multi-angle` (partie de `feat/fondations` ; ni l'une ni l'autre n'est fusionnée dans `main`)
+Branche : `feat/catalogue` (partie de `feat/multi-angle`, elle-même partie de `feat/fondations` ; aucune n'est fusionnée dans `main`)
 
 ## Cap
 
@@ -29,6 +29,15 @@ Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements
   - « 2026-09-29 Bachata - vidéo 1 » (1080p) reste illisible dans le navigateur intégré : ni images ni son, impossible de dire si elle est collective ou si c'est un autre angle de la vidéo 2.
 - Vidéos retirées de l'appli : gardées dans une liste « écartées » (réglage `excluded`, exportée avec les notes) ; la synchronisation du dossier ne les réimporte plus. « + Vidéos » avec le fichier les remet.
 - Tag multi-angle : macaron « 🎥 N » sur la vignette du cours, badge rose « 🎥 N angles », 🎥 dans la liste des vidéos du cours.
+- **Étape 4 (Catalogue) faite sur `feat/catalogue`** :
+  - Bibliothèque : rubriques Cours / Passes / Enchaînements sous le sélecteur de danse (adresses `#/passes`, `#/enchainements`).
+  - Lecteur, onglet « Passes » : « + Passe ici » (touche P) propose la boucle en cours, sinon la phrase de 8 temps en cours, sinon le chapitre, sinon 8 s ; ◀ ▶ règlent début et fin par phrase de 8 (à la seconde sans grille), l'extrait tourne en boucle derrière. Un nom déjà connu ajoute l'extrait à la passe existante. Liste des passes du cours (aussi vues depuis un autre angle, par le décalage), repères bleus sur la barre, « Enchaînement du cours ».
+  - Passe : extraits `{ id, videoId, start, end, thumb }` en secondes de la vidéo (angle conseillé = `videoId`, modifiable dans la fiche). Une vidéo retirée : ses extraits passent sur un autre angle, sinon disparaissent.
+  - Catalogue : recherche (nom, étiquettes, notes, date), filtres niveau et étiquette, tri récentes / A → Z. Fiche (`#/p/<id>`) : nom, niveau, étiquettes, état, extraits (▶ revoir en boucle), notes leader / follower, enchaînements.
+  - Enchaînements (`#/s/<id>`) : passes dans l'ordre (↑ ↓ ×), notes, « ▶ Jouer à la suite » (chaque passe une fois, puis la suivante, en boucle ; barre ‹ › ✕ dans le lecteur).
+  - Boutons ‹ : historique propre à l'appli (`track` dans `pstate.js`).
+  - Corrigé : une vidéo .webm à durée d'abord inconnue avec une grille de comptes faisait planter l'onglet (blocs de 8 calculés jusqu'à l'infini).
+  - Testé dans le navigateur intégré sur la démo du 8 déc. et son angle simulé. Passes de test laissées dans ce navigateur : Hammerlock, Dip latéral, Cross body lead, et deux enchaînements.
 - Non vérifié : avec de vraies vidéos filmées en même temps (il n'y en a pas encore) ; avec les vraies vidéos sur PC (Chrome) et sur téléphone ; « ⟳ Dossier » (pas de sélecteur de dossier dans le navigateur intégré). Le navigateur intégré refuse le service worker (erreur dans la console, déjà présente avant).
 
 ## Vidéos
@@ -39,6 +48,6 @@ Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements
 
 ## Prochaine étape
 
-1. Essayer `feat/multi-angle` (qui contient `feat/fondations`) avec les vraies vidéos, PC Chrome puis téléphone ; au prochain cours, filmer une démo avec deux téléphones pour essayer les angles. Puis fusionner dans `main`.
+1. Essayer `feat/catalogue` (qui contient les étapes 1 et 3) avec les vraies vidéos, PC Chrome puis téléphone : créer les passes des derniers cours. Au prochain cours, filmer une démo avec deux téléphones pour essayer les angles. Puis fusionner dans `main`.
 2. Étape 2 de `SPEC.md` : OneDrive pour moi seul (connexion Microsoft, vidéos lues dans OneDrive, fiches synchronisées). Il faut d'abord créer une inscription d'appli gratuite chez Microsoft (Entra) : Claude donne la marche à suivre.
-3. Ensuite : catalogue de passes (étape 4), grilles par danse et annotations (étape 5).
+3. Ensuite : grilles par danse et annotations (étape 5), révision par passe et mode entraînement (étape 6).

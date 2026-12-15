@@ -1,4 +1,5 @@
-// Point d'entrée : charge les modules, suit l'adresse (#/v/<id> = lecteur), démarre.
+// Point d'entrée : charge les modules, suit l'adresse, démarre.
+// Adresses : (vide) cours · #/passes · #/enchainements · #/v/<id>?start=…&end=… lecteur · #/p/<id> passe · #/s/<id> enchaînement.
 //
 // Modules :
 // - util.js      outils communs (dates, formats, messages, danses, niveaux)
@@ -16,6 +17,8 @@
 // - edit.js      fiche d'une vidéo
 // - angles.js    plusieurs angles d'une même démo (recherche, changement d'angle)
 // - sync.js      alignement de deux vidéos par le son
+// - passes.js    passes dans le lecteur (onglet Passes, création d'une passe)
+// - catalogue.js catalogue des passes et des enchaînements, fiches
 
 import "./library.js";
 import "./importer.js";
@@ -25,13 +28,20 @@ import "./counts.js";
 import "./review.js";
 import "./edit.js";
 import "./angles.js";
+import "./passes.js";
+import { openSheet } from "./catalogue.js";
+import { setTab } from "./library.js";
+import { track } from "./pstate.js";
 import { resumeFolder } from "./folder.js";
 import { openPlayer, show } from "./player.js";
 
 function route() {
-  const m = location.hash.match(/^#\/v\/(.+)$/);
-  if (m) openPlayer(decodeURIComponent(m[1]));
-  else show("library");
+  const h = location.hash;
+  track(h);
+  let m;
+  if ((m = h.match(/^#\/v\/([^?]+)(?:\?(.*))?$/))) openPlayer(decodeURIComponent(m[1]), Object.fromEntries(new URLSearchParams(m[2] || "")));
+  else if ((m = h.match(/^#\/([ps])\/(.+)$/))) openSheet(m[1] === "p" ? "pass" : "seq", decodeURIComponent(m[2]));
+  else { setTab(h === "#/passes" ? "passes" : h === "#/enchainements" ? "enchainements" : "cours"); show("library"); }
 }
 window.addEventListener("hashchange", route);
 

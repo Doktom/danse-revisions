@@ -34,6 +34,8 @@ Raccourcis clavier dans le lecteur : espace, ← → (±1 s, Maj ±5 s), ↑ ↓
 - `library.js`, `importer.js`, `folder.js`, `data.js` : bibliothèque, import des vidéos, dossier synchronisé, menu ⋯.
 - `player.js`, `pstate.js`, `marks.js`, `counts.js`, `review.js`, `edit.js` : lecteur, chapitres et analyse, comptes de 8, révision, fiche.
 - `angles.js`, `sync.js` : plusieurs angles d'une même démo ; alignement de deux vidéos par le son (seuils réglés sur de vraies vidéos de cours).
+- `passes.js` : passes dans le lecteur (onglet Passes, création d'une passe réglée par phrases de 8).
+- `catalogue.js` : catalogue des passes et des enchaînements, fiches, lecture d'un enchaînement à la suite.
 - `tempo.js` : détection du tempo et de la grille des temps, volume sonore, enveloppe d'attaque du son.
 - `chapters.js` : chapitres automatiques (coupures de montage, pauses de musique).
 - `sw.js`, `manifest.webmanifest`, `icon-*.png` : appli installable et hors ligne. Changer `CACHE` dans `sw.js` à chaque mise en ligne.

@@ -40,6 +40,11 @@
     <button id="folder-reconnect" class="banner reconnect" hidden></button>
 
     <div class="tabs dance-tabs" id="dance-tabs" role="tablist" aria-label="Danse"></div>
+    <nav class="tabs main-tabs" id="main-tabs" role="tablist" aria-label="Rubrique">
+      <button role="tab" data-go="">Cours</button>
+      <button role="tab" data-go="#/passes">Passes</button>
+      <button role="tab" data-go="#/enchainements">Enchaînements</button>
+    </nav>
 
     <div class="filters">
       <div class="tabs" id="level-tabs" role="tablist" aria-label="Niveau"></div>
@@ -57,6 +62,21 @@
     </div>
     <p id="empty-dance" class="muted center empty" hidden></p>
     <p id="missing" class="muted small center" hidden></p>
+
+    <!-- Catalogue : passes ou enchaînements de la danse choisie -->
+    <div id="catalogue" hidden></div>
+  </section>
+
+  <!-- Fiche d'une passe ou d'un enchaînement -->
+  <section id="sheet" class="view" hidden>
+    <header class="top">
+      <button id="sheet-back" class="icon" aria-label="Retour">‹</button>
+      <div class="titles">
+        <h2 id="sheet-title" class="ellipsis"></h2>
+        <span id="sheet-sub" class="muted small ellipsis"></span>
+      </div>
+    </header>
+    <div id="sheet-body"></div>
   </section>
 
   <!-- Lecteur : les vidéos d'un cours -->
@@ -86,6 +106,7 @@
         <span id="t-cur" class="time-label">0:00</span>
         <div class="scrub-track">
           <div id="scrub-bands" class="scrub-bands"></div>
+          <div id="scrub-passes" class="scrub-passes"></div>
           <div id="scrub-loop" class="scrub-loop" hidden></div>
           <div id="scrub-ticks" class="scrub-ticks"></div>
           <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position dans la vidéo">
@@ -100,6 +121,7 @@
         <button id="btn-loopbar" aria-pressed="false" title="Boucler le chapitre en cours">↻ Boucle</button>
       </div>
       <div id="angle-bar" class="chips angle-bar" hidden></div>
+      <div id="playlist-bar" class="playlist-bar" hidden></div>
     </div>
 
     <div id="siblings" class="siblings" hidden></div>
@@ -107,10 +129,21 @@
     <nav class="tabs ptabs" role="tablist">
       <button role="tab" data-tab="chapters" aria-selected="true">Chapitres</button>
       <button role="tab" data-tab="counts" aria-selected="false">Comptes</button>
+      <button role="tab" data-tab="passes" aria-selected="false">Passes</button>
       <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
       <button role="tab" data-tab="angles" aria-selected="false" hidden>Angles</button>
       <button role="tab" data-tab="review" aria-selected="false">Révision</button>
     </nav>
+
+    <!-- Passes de ce cours -->
+    <div class="panel" data-panel="passes" hidden>
+      <ul id="pass-list" class="marks"></ul>
+      <p id="passes-info" class="muted small"></p>
+      <div class="row">
+        <button id="btn-new-pass" class="primary">+ Passe ici</button>
+        <button id="btn-course-seq" hidden>Enchaînement du cours</button>
+      </div>
+    </div>
 
     <!-- Angles : autres vidéos de la même démo, filmées en même temps -->
     <div class="panel" data-panel="angles" hidden>
@@ -222,6 +255,40 @@
       <p class="muted small">Fichier : <span id="edit-file"></span></p>
       <div class="dialog-actions">
         <button type="button" id="btn-delete" class="danger">Supprimer</button>
+        <span class="spacer"></span>
+        <button value="cancel" formnovalidate>Annuler</button>
+        <button value="save" class="primary">Enregistrer</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Nouvelle passe (ou nouvel extrait d'une passe existante) -->
+  <dialog id="pass-dialog">
+    <form id="pass-form" method="dialog">
+      <h3>Nouvelle passe</h3>
+      <label>Nom <input name="name" list="pass-names" required autocomplete="off" placeholder="ex. Hammerlock, double tour, dip…"></label>
+      <datalist id="pass-names"></datalist>
+      <p id="pd-existing" class="muted small" hidden></p>
+      <div class="field">
+        <span>Extrait : <b id="pd-range"></b></span>
+        <div class="row tune">
+          <span class="label">Début</span>
+          <button type="button" class="mini" data-adj="start" data-d="-1" title="Plus tôt">◀</button>
+          <button type="button" class="mini" data-adj="start" data-d="1" title="Plus tard">▶</button>
+          <span class="spacer"></span>
+          <span class="label">Fin</span>
+          <button type="button" class="mini" data-adj="end" data-d="-1" title="Plus tôt">◀</button>
+          <button type="button" class="mini" data-adj="end" data-d="1" title="Plus tard">▶</button>
+        </div>
+        <span id="pd-help" class="small"></span>
+      </div>
+      <div class="grid2">
+        <label>Niveau <select name="level"></select></label>
+        <label>Étiquettes <input name="tags" placeholder="ex. tour, dip"></label>
+      </div>
+      <label>Notes leader <textarea name="leader" rows="2" placeholder="Guidage, préparation, appuis…"></textarea></label>
+      <label>Notes follower <textarea name="follower" rows="2" placeholder="Pour plus tard, quand l'appli sera partagée"></textarea></label>
+      <div class="dialog-actions">
         <span class="spacer"></span>
         <button value="cancel" formnovalidate>Annuler</button>
         <button value="save" class="primary">Enregistrer</button>

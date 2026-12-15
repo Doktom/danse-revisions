@@ -14,8 +14,10 @@ const anchors = () => (ps.current?.counts?.anchors || []).slice().sort((x, y) =>
 
 export function blocks() {
   const list = anchors(), out = [];
+  // Durée encore inconnue (certains .webm l'annoncent infinie au début) : pas de blocs jusqu'à la fin.
+  const dur = isFinite(video.duration) ? video.duration : 0;
   list.forEach((a, i) => {
-    const end = i + 1 < list.length ? list[i + 1].t : video.duration || a.t;
+    const end = i + 1 < list.length ? list[i + 1].t : dur || a.t;
     const len = 8 * beatLen(a);
     for (let s = a.t; s < end - beatLen(a) / 2; s += len) out.push({ start: s, end: Math.min(s + len, end), n: out.length + 1, anchor: a });
   });

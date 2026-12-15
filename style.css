@@ -91,6 +91,34 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .panel.disabled { opacity: .5; pointer-events: none; }
 /* Angles : barre sous les commandes du lecteur, liste dans l'onglet */
 .angle-bar { padding: 6px 0 2px; }
+/* Rubriques (Cours / Passes / Enchaînements) et catalogue */
+.main-tabs { margin-bottom: 10px; }
+.cat-filters { margin-bottom: 12px; }
+.cat-actions { margin-bottom: 12px; }
+.seq-card { min-height: 64px; }
+.gap { margin-top: 18px; }
+.card.clip { align-items: center; }
+.card.clip .info { flex: 1; }
+.thumb.small-thumb { width: 54px; height: 70px; display: block; }
+.play-mini {
+  position: absolute; inset: 0; margin: auto; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; font-size: .8rem; padding-left: 2px; background: rgba(0,0,0,.55); color: #fff;
+}
+.card.clip select { width: auto; padding: 4px 8px; margin-top: 2px; }
+.seq-list { counter-reset: none; padding: 0; }
+.seq-list .num { min-width: 24px; text-align: center; color: var(--accent); font-weight: 700; }
+.seq-list .label-btn { color: inherit; text-decoration: none; }
+#pass-list .label-btn { color: inherit; text-decoration: none; display: flex; flex-direction: column; }
+.panel a.label-btn { color: inherit; text-decoration: none; }
+/* Passes sur la barre de défilement, enchaînement joué à la suite */
+.scrub-passes { position: absolute; left: 0; right: 0; top: 26px; height: 4px; pointer-events: none; }
+.scrub-passes i { position: absolute; top: 0; bottom: 0; background: #7fd1ff; border-radius: 2px; opacity: .85; }
+.playlist-bar {
+  display: flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 4px 4px 12px;
+  background: var(--surface-2); border: 1px solid var(--accent); border-radius: 10px; font-size: .9rem;
+}
+.playlist-bar > span { flex: 1; }
+.playlist-bar button.mini { min-height: 34px; }
 .thumb .angles-tag {
   position: absolute; left: 4px; top: 4px; font-size: .75rem; font-weight: 700;
   background: var(--accent); color: var(--accent-ink); padding: 1px 6px; border-radius: 4px;
