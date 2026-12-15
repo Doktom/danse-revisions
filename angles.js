@@ -2,7 +2,7 @@
 // Changer d'angle garde l'instant (horloge du moment), la vitesse, la lecture en cours et la boucle.
 
 import { getBlob } from "./db.js";
-import { state, videosOf, momentOf, anglesOf, angleOffset, linkAngles, unlinkAngle, nudgeAngle, saveVideo } from "./model.js";
+import { state, available, videosOf, momentOf, anglesOf, angleOffset, linkAngles, unlinkAngle, nudgeAngle, saveVideo } from "./model.js";
 import { envelopeOf, align, isMatch } from "./sync.js";
 import { video, ps, loop, running } from "./pstate.js";
 import { refreshView, renderSiblings } from "./player.js";
@@ -88,7 +88,7 @@ export function renderAngles() {
   bar.innerHTML = angles.length < 2 ? "" : `<span class="label">🎥 Angle</span>` + angles.map((a) =>
     `<button class="chip" data-angle="${esc(a.videoId)}" aria-pressed="${a.videoId === v.id}">${esc(label(a.video))}</button>`).join("");
 
-  const course = videosOf(v.courseId).filter((o) => o.hasVideo || o.id === v.id);
+  const course = videosOf(v.courseId).filter((o) => available(o) || o.id === v.id);
   $('[data-tab="angles"]').hidden = course.length < 2;
   const others = course.filter((o) => o.id !== v.id);
   const mine = angleOffset(v), m = momentOf(v);

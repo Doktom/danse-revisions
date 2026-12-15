@@ -1,7 +1,8 @@
 // Lecteur : ouverture d'une vidéo, lecture, vitesse, miroir, boucles, barre de défilement, raccourcis.
 
 import { getBlob } from "./db.js";
-import { state, load, courseOf, courseView, videosOf, videoLabel, momentOf } from "./model.js";
+import { videoBlob } from "./cloud.js";
+import { state, load, courseOf, courseView, videosOf, videoLabel, momentOf, available } from "./model.js";
 import { refresh } from "./library.js";
 import { frame } from "./importer.js";
 import { video, ps, loop, save, pct, backHash } from "./pstate.js";
@@ -32,13 +33,18 @@ export async function openPlayer(id, params = {}) {
   }
   ps.current = v;
   refreshView();
-  const blob = await getBlob(id);
+  let blob = await getBlob(id);
+  if (!blob && v.drive?.id) {
+    toast("Téléchargement depuis Google Drive…");
+    try { blob = await videoBlob(v); } catch (err) { console.warn(err); }
+    if (ps.current?.id !== id) return; // une autre vidéo a été ouverte entre-temps
+  }
   const oldUrl = objectUrl;
   objectUrl = blob ? URL.createObjectURL(blob) : "";
   if (sw) video.addEventListener("loadedmetadata", () => applySwitch(sw, setLoop), { once: true });
   video.src = objectUrl;
   if (oldUrl) URL.revokeObjectURL(oldUrl); // après avoir changé de source : l'ancienne n'est plus lue
-  if (!blob) toast("Fichier vidéo absent de cet appareil : réimportez-le (menu ⋯), vos notes et repères sont conservés.");
+  if (!blob) toast(v.drive?.id ? "Vidéo dans Google Drive : connectez-vous (menu ⋯) pour la télécharger." : "Fichier vidéo absent de cet appareil : réimportez-le (menu ⋯), vos notes et repères sont conservés.");
   Object.assign(loop, { a: null, b: null, on: false, by8: false, label: "" });
   setSpeed(sw?.rate || 1);
   v.counts ||= { bpm: 0, offset: 0, confidence: 0, anchors: [] };
@@ -95,7 +101,7 @@ $("#playlist-bar").addEventListener("click", (e) => {
 export function refreshView() {
   // La liste a pu être relue entre-temps (synchronisation du dossier) : on reprend la fiche à jour.
   const v = (ps.current = state.videos.find((x) => x.id === ps.current.id) || ps.current), c = courseOf(v);
-  ps.view = c ? courseView(c, videosOf(c.id).filter((x) => x.hasVideo || x.id === v.id))
+  ps.view = c ? courseView(c, videosOf(c.id).filter((x) => available(x) || x.id === v.id))
     : { course: null, title: v.title || v.fileName, videos: [v], dance: "", level: "" };
 }
 

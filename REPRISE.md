@@ -1,10 +1,10 @@
 # Reprise
 
-Branche : `feat/catalogue` (partie de `feat/multi-angle`, elle-même partie de `feat/fondations` ; aucune n'est fusionnée dans `main`)
+Branche : `feat/drive-sync` (partie de `feat/catalogue`). `main` = `feat/catalogue` jusqu'à `9284b68` (étapes 1, 3, 4 en ligne).
 
 ## Cap
 
-Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements, multi-angle synchronisé par la musique, bachata / salsa / kizomba. Version 1 pour moi seul ; le partage avec d'autres élèves viendra plus tard. Choix du 2026-12-15 pour l'étape 2 : les vidéos restent dans OneDrive (privé, compte Microsoft) et l'appli les lit de là ; les fiches dans un fichier JSON du dossier de l'appli sur OneDrive. Cloudflare R2 + Supabase seulement plus tard, pour le partage.
+Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements, multi-angle synchronisé par la musique, bachata / salsa / kizomba. Version 1 pour moi seul ; le partage avec d'autres élèves viendra plus tard. Choix du 2026-12-16 pour l'étape 2 : **Google Drive** (mon compte Google, privé), à la place d'OneDrive : vidéos dans un dossier « Révisions danse » créé par l'appli, fiches dans le dossier caché de l'appli. Cloudflare R2 + Supabase seulement plus tard, pour le partage.
 
 ## État (2026-12-15)
 
@@ -40,6 +40,14 @@ Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements
   - Testé dans le navigateur intégré sur la démo du 8 déc. et son angle simulé. Passes de test laissées dans ce navigateur : Hammerlock, Dip latéral, Cross body lead, et deux enchaînements.
 - Non vérifié : avec de vraies vidéos filmées en même temps (il n'y en a pas encore) ; avec les vraies vidéos sur PC (Chrome) et sur téléphone ; « ⟳ Dossier » (pas de sélecteur de dossier dans le navigateur intégré). Le navigateur intégré refuse le service worker (erreur dans la console, déjà présente avant).
 
+- **Étape 2 (Google Drive) codée sur `feat/drive-sync`** (2026-12-16) :
+  - `gdrive.js` (accès Drive), `cloud.js` (synchronisation), `config.js` (ID client, vide tant que le projet Google Cloud n'est pas créé).
+  - Menu ⋯ → « Connecter Google Drive ». Ensuite tout est automatique : fiches relues à l'ouverture, envoyées 4 s après chaque modification ; vidéos de l'appareil envoyées dans Drive ; vidéos absentes téléchargées à l'ouverture (ou « Télécharger toutes les vidéos »). Bandeau de progression, rappel « touchez ici pour synchroniser » quand le jeton d'une heure a expiré.
+  - Suppressions transmises (traces datées, réglage `deleted`) ; une vidéo supprimée va dans la corbeille de Drive. Une fiche vierge ne remplace jamais une fiche remplie.
+  - Avant : `6973b22` corrige l'import des notes d'un autre appareil (vidéos renommées « (1) », reconnues à leur taille).
+  - Testé avec un faux Drive local (`fakeDrive` dans localStorage, seulement sur localhost) et deux « appareils » (localhost et 127.0.0.1) : envoi des 3 vidéos et des fiches, téléchargement et lecture, note / passe / suppression du « téléphone » reçues par le « PC », corbeille, reconnexion.
+  - Pas encore testé avec le vrai Google : il faut le projet Google Cloud (voir plus bas).
+
 ## Vidéos
 
 - Vérifié le 2026-12-15 (toutes les branches, tout l'historique) : aucune vidéo ni image dans le dépôt, aucun objet de plus de 500 Ko, `NOTES-LOCALES.md` jamais envoyé, aucun chemin OneDrive ni nom de prof. `.gitignore` bloque `*.mp4 *.mov *.webm *.m4v`.
@@ -50,6 +58,7 @@ Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements
 
 ## Prochaine étape
 
-1. Essayer `feat/catalogue` (qui contient les étapes 1 et 3) avec les vraies vidéos, PC Chrome puis téléphone Android (import depuis OneDrive avec « + Vidéos », sans la vidéo collective du 13 oct. ni les deux vidéos du festival, très lourdes) : créer les passes des derniers cours. Au prochain cours, filmer une démo avec deux téléphones pour essayer les angles. Puis fusionner dans `main`.
-2. Étape 2 de `SPEC.md` : OneDrive pour moi seul (connexion Microsoft, vidéos lues dans OneDrive, fiches synchronisées). Il faut d'abord créer une inscription d'appli gratuite chez Microsoft (Entra) : Claude donne la marche à suivre.
+1. Projet Google Cloud « Revisions danse » (gratuit, sans facturation) : API Google Drive activée ; écran de consentement Externe, mode Test, mon compte en utilisateur test ; champs `drive.file` et `drive.appdata` ; client « Application Web » avec les origines `https://doktom.github.io` et `http://localhost:8766`. Mettre l'ID client dans `config.js`.
+2. Sur le PC (Chrome, lancer.cmd) : menu ⋯ → Connecter Google Drive ; les vidéos et les notes partent dans Drive. Fusionner `feat/drive-sync` dans `main`, puis sur le téléphone : même bouton. Ensuite supprimer la copie manuelle des vidéos dans Drive.
+3. Au prochain cours, filmer une démo avec deux téléphones pour essayer les angles.
 3. Ensuite : grilles par danse et annotations (étape 5), révision par passe et mode entraînement (étape 6).

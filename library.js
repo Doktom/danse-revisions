@@ -1,7 +1,7 @@
 // Bibliothèque : sélecteur de danse, onglets de niveau, recherche, cours par mois.
 
 import { blobKeys, getSetting, setSetting } from "./db.js";
-import { state, load, courseViews } from "./model.js";
+import { state, load, courseViews, available } from "./model.js";
 import { renderCatalogue } from "./catalogue.js";
 import { $, $$, esc, DANCES, LEVELS, NO_LEVEL, STATUSES, danceName, levelName, fmtDate, fmtMinutes, asDate, cap, plural } from "./util.js";
 
@@ -31,7 +31,7 @@ export function renderLibrary() {
     `<button role="tab" data-dance="${d.id}" aria-selected="${state.dance === d.id}">${d.name}${counts[d.id] ? ` <small>${counts[d.id]}</small>` : ""}</button>`).join("");
 
   const all = courseViews({ dance: state.dance });
-  const anyVideo = state.videos.some((v) => v.hasVideo);
+  const anyVideo = state.videos.some(available);
 
   // Rubriques
   const section = filters.tab, courses = section === "cours";
@@ -86,7 +86,7 @@ export function renderLibrary() {
   $("#empty-dance").hidden = !anyVideo || all.length > 0;
   $("#empty-dance").textContent = `Aucun cours de ${danceName(state.dance).toLowerCase()} pour l'instant. Une vidéo nommée « AAAA-MM-JJ ${danceName(state.dance)} Niveau.mp4 » est rangée ici automatiquement ; sinon, changez la danse dans la fiche de la vidéo (✎).`;
   $(".filters").hidden = all.length === 0;
-  const missing = state.videos.filter((v) => !v.hasVideo).length;
+  const missing = state.videos.filter((v) => !available(v)).length;
   $("#missing").hidden = missing === 0;
   $("#missing").textContent = `${plural(missing, "fiche importée", "fiches importées")} sans sa vidéo sur cet appareil : ajoutez les fichiers correspondants avec « + Vidéos ».`;
 }

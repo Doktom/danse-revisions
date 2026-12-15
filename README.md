@@ -36,6 +36,9 @@ Raccourcis clavier dans le lecteur : espace, ← → (±1 s, Maj ±5 s), ↑ ↓
 - `angles.js`, `sync.js` : plusieurs angles d'une même démo ; alignement de deux vidéos par le son (seuils réglés sur de vraies vidéos de cours).
 - `passes.js` : passes dans le lecteur (onglet Passes, création d'une passe réglée par phrases de 8).
 - `catalogue.js` : catalogue des passes et des enchaînements, fiches, lecture d'un enchaînement à la suite.
+- `gdrive.js` : accès à Google Drive depuis le navigateur (connexion, fichier des fiches dans le dossier caché de l'appli, envoi et téléchargement des vidéos).
+- `cloud.js` : synchronisation PC ↔ téléphone par Google Drive (fusion des fiches, suppressions, vidéos à envoyer ou à télécharger, menu et bandeau).
+- `config.js` : réglages publics (ID client Google ; jamais de code secret).
 - `tempo.js` : détection du tempo et de la grille des temps, volume sonore, enveloppe d'attaque du son.
 - `chapters.js` : chapitres automatiques (coupures de montage, pauses de musique).
 - `sw.js`, `manifest.webmanifest`, `icon-*.png` : appli installable et hors ligne. Changer `CACHE` dans `sw.js` à chaque mise en ligne.

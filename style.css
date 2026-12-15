@@ -326,3 +326,8 @@ button.mini { flex: 0 0 auto; min-width: 42px; padding: 6px 8px; }
 #counts-tools .row > button { flex: 1 1 0; min-width: 0; padding: 9px 6px; }
 #counts-tools .row.tune > button.mini { flex: 0 0 auto; min-width: 44px; }
 #counts-tools .row.tune .label { min-width: 120px; }
+
+/* Google Drive (menu ⋯) */
+.cloud-menu { border-bottom: 1px solid var(--line, #3334); padding-bottom: 8px; margin-bottom: 8px; }
+.cloud-menu p { margin: 0 0 6px; }
+.banner.reconnect:disabled { cursor: default; border-color: transparent; }

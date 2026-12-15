@@ -2,7 +2,7 @@
 
 import {
   state, load, passesOf, sequencesOf, sequencesWith, lastSeen, clipVideo, clipOn, courseOf, courseView, videosOf, videoLabel,
-  anglesOf, savePass, saveSequence, deletePass, deleteSequence, newSequence,
+  anglesOf, available, savePass, saveSequence, deletePass, deleteSequence, newSequence,
 } from "./model.js";
 import { ps, backHash } from "./pstate.js";
 import { show, playItem } from "./player.js";
@@ -12,7 +12,7 @@ import { $, $$, esc, toast, plural, fmtDay, danceName, LEVELS, STATUSES } from "
 const cf = { level: "", tag: "", sort: "recent" };
 const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const clipUrl = (c, label) => `#/v/${encodeURIComponent(c.videoId)}?${new URLSearchParams({ start: c.start, end: c.end, label, play: 1 })}`;
-const playable = (c) => clipVideo(c)?.hasVideo;
+const playable = (c) => available(clipVideo(c));
 const firstThumb = (p) => p.clips.find((c) => c.thumb)?.thumb || p.clips.map(clipVideo).find((v) => v?.thumb)?.thumb;
 
 // ---------- Listes (dans la bibliothèque) ----------
@@ -227,7 +227,7 @@ function clipCard(p, c, i) {
     <a class="thumb small-thumb" href="${clipUrl(c, p.name)}" aria-label="Revoir l'extrait">${c.thumb || v.thumb ? `<img src="${c.thumb || v.thumb}" alt="">` : ""}<span class="play-mini">▶</span></a>
     <div class="info">
       <strong>${esc(course?.date ? fmtDay(course.date) : view.title || "Cours")}${course?.level ? ` · ${esc(course.level)}` : ""}</strong>
-      <span class="muted small">${esc(videoLabel(view, v))} · ${lengthLabel(v, c.start, c.end)}${v.hasVideo ? "" : " · <span class='badge lost'>Vidéo absente</span>"}</span>
+      <span class="muted small">${esc(videoLabel(view, v))} · ${lengthLabel(v, c.start, c.end)}${available(v) ? "" : " · <span class='badge lost'>Vidéo absente</span>"}</span>
       ${angles.length > 1 ? `<label class="muted small">Angle conseillé <select data-angle-for="${i}">${angles.map((a) =>
         `<option value="${esc(a.videoId)}"${a.videoId === v.id ? " selected" : ""}>${esc(videoLabel(view, a.video))}</option>`).join("")}</select></label>` : ""}
     </div>

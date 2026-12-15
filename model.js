@@ -4,7 +4,7 @@
 import { STORES, getAll, getOne, putOne, delOne, delBlob, getSetting, setSetting, parseFileName } from "./db.js";
 import { DEFAULT_DANCE, NO_LEVEL, STATUS_ORDER, danceId, fmtDay, today, uid, now } from "./util.js";
 
-export const state = { videos: [], courses: [], moments: [], passes: [], sequences: [], excluded: [], dance: DEFAULT_DANCE };
+export const state = { videos: [], courses: [], moments: [], passes: [], sequences: [], excluded: [], deleted: [], cloud: {}, dance: DEFAULT_DANCE };
 const LISTS = { meta: "videos", courses: "courses", moments: "moments", passes: "passes", sequences: "sequences" };
 
 // Prévenu à chaque enregistrement (sauvegarde automatique dans le dossier).
@@ -19,6 +19,8 @@ export function load() {
     const lists = await Promise.all(STORES.map(getAll));
     STORES.forEach((s, i) => (state[LISTS[s]] = lists[i]));
     state.excluded = (await getSetting("excluded")) || [];
+    state.deleted = (await getSetting("deleted")) || [];
+    state.cloud = (await getSetting("cloud")) || {};
     await migrate();
   };
   return (loading = loading.then(run, run));
@@ -41,12 +43,36 @@ export const saveVideo = (v) => saveRecord("meta", v);
 export const saveCourse = (c) => saveRecord("courses", c);
 export const saveMoment = (m) => saveRecord("moments", m);
 
-async function removeRecord(store, id) {
+// Une suppression laisse une trace datée (« pierre tombale ») : la synchronisation la transmet aux autres appareils,
+// sinon la fiche y serait gardée puis renvoyée ici. `extra` : le fichier Drive de la vidéo, à mettre à la corbeille.
+async function removeRecord(store, id, extra = {}) {
   const list = state[LISTS[store]], i = list.findIndex((x) => x.id === id);
   if (i >= 0) list.splice(i, 1);
   await delOne(store, id);
+  await addTombstones([{ store, id, at: now(), ...extra }]);
   listeners.forEach((fn) => fn());
 }
+const MAX_TOMBS = 3000;
+async function addTombstones(list) {
+  let changed = false;
+  for (const t of list) {
+    const mine = state.deleted.find((x) => x.store === t.store && x.id === t.id);
+    if (mine && (mine.at || "") >= (t.at || "")) continue;
+    if (mine) Object.assign(mine, t); else state.deleted.push({ ...t });
+    changed = true;
+  }
+  if (!changed) return;
+  if (state.deleted.length > MAX_TOMBS) state.deleted.sort((a, b) => (b.at || "").localeCompare(a.at || "")).length = MAX_TOMBS;
+  await setSetting("deleted", state.deleted);
+}
+export const tombOf = (store, id) => state.deleted.find((x) => x.store === store && x.id === id);
+export async function markTrashed(t) { t.trashed = true; await setSetting("deleted", state.deleted); }
+
+// Réglages partagés entre appareils (dossier Drive de l'appli…).
+export async function setCloud(patch) { Object.assign(state.cloud, patch); await setSetting("cloud", state.cloud); }
+
+// Vidéo disponible : sur cet appareil, ou dans Google Drive (téléchargée à l'ouverture).
+export const available = (v) => !!(v?.hasVideo || v?.drive?.id);
 
 // ---------- Cours ----------
 
@@ -89,7 +115,7 @@ export function courseView(c, videos = videosOf(c.id)) {
 export function courseViews({ dance, withVideoOnly = true } = {}) {
   return state.courses
     .filter((c) => !dance || c.dance === dance)
-    .map((c) => courseView(c, videosOf(c.id).filter((v) => !withVideoOnly || v.hasVideo)))
+    .map((c) => courseView(c, videosOf(c.id).filter((v) => !withVideoOnly || available(v))))
     .filter((c) => c.videos.length)
     .sort((a, b) => (b.date || "").localeCompare(a.date || "") || a.title.localeCompare(b.title));
 }
@@ -235,7 +261,7 @@ export async function deleteVideo(v, { exclude = true } = {}) {
   if (exclude) await setExcluded(v.id, v.fileName, false);
   await dropClipsOf(v);
   await delBlob(v.id);
-  await removeRecord("meta", v.id);
+  await removeRecord("meta", v.id, v.drive?.id ? { driveId: v.drive.id } : {});
   const m = momentOf(v);
   if (m) {
     m.angles = m.angles.filter((a) => a.videoId !== v.id);
@@ -350,7 +376,7 @@ export function exportPayload() {
     app: "danse-revisions", version: 2, exportedAt: now(),
     videos: state.videos.map(({ hasVideo, ...v }) => v),
     courses: state.courses, moments: state.moments, passes: state.passes, sequences: state.sequences,
-    excluded: state.excluded,
+    excluded: state.excluded, deleted: state.deleted, cloud: { folderId: state.cloud.folderId || "" },
   };
 }
 
@@ -377,18 +403,27 @@ export async function mergeData(data) {
   const moments = (data.moments || []).map((m) => m && { ...m, angles: (m.angles || []).map((a) => ({ ...a, videoId: id(a.videoId) })) });
   const passes = (data.passes || []).map((p) => p && { ...p, clips: (p.clips || []).map((c) => ({ ...c, videoId: id(c.videoId) })) });
   const sets = { meta: videos, courses: data.courses, moments, passes, sequences: data.sequences };
+  // Suppressions venues de l'autre appareil (et d'ici) : une fiche supprimée après sa dernière modification ne revient pas.
+  const tombs = (Array.isArray(data.deleted) ? data.deleted : []).filter((t) => t?.id && t.store).map((t) => ({ ...t, id: id(t.id) }));
+  const deadAt = (store, rid) => [...tombs, ...state.deleted].filter((t) => t.store === store && t.id === rid).map((t) => t.at || "").sort().pop() || "";
   let updated = 0;
   for (const [store, list] of Object.entries(sets)) {
     for (const r of Array.isArray(list) ? list : []) {
       if (!r?.id) continue;
+      if (deadAt(store, r.id) >= (r.updatedAt || "~")) continue;
       const existing = await getOne(store, r.id);
       const blank = store === "meta" && existing && isBlank(existing);
+      if (store === "meta" && existing && !blank && isBlank(r)) {
+        if (r.drive?.id && !existing.drive?.id) { await putOne(store, { ...existing, drive: r.drive }); updated++; }
+        continue;
+      }
       if (existing && !blank && (existing.updatedAt || "") >= (r.updatedAt || "")) continue;
       const rec = store !== "meta" ? r : {
         ...r,
         courseId: r.courseId || existing?.courseId || "",
         momentId: r.momentId || existing?.momentId || "",
         thumb: existing?.thumb || r.thumb || "",
+        drive: r.drive || existing?.drive,
         hasVideo: !!existing?.hasVideo,
       };
       await putOne(store, rec);
@@ -396,6 +431,15 @@ export async function mergeData(data) {
     }
   }
   await load();
+  // Fiches d'ici supprimées sur l'autre appareil après leur dernière modification.
+  for (const t of tombs) {
+    const rec = state[LISTS[t.store]]?.find((x) => x.id === t.id);
+    if (!rec || (rec.updatedAt || "") > (t.at || "")) continue;
+    if (t.store === "meta") await deleteVideo(rec, { exclude: false }); else await removeRecord(t.store, t.id);
+    updated++;
+  }
+  await addTombstones(tombs);
+  if (data.cloud?.folderId && !state.cloud.folderId) await setCloud({ folderId: data.cloud.folderId });
   // Les cours et démos créés ici à l'import des vidéos, désormais vides, disparaissent.
   for (const c of state.courses.filter((c) => !state.videos.some((v) => v.courseId === c.id))) await removeRecord("courses", c.id);
   for (const m of state.moments.filter((m) => !state.videos.some((v) => v.momentId === m.id))) await removeRecord("moments", m.id);

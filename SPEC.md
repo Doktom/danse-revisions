@@ -6,7 +6,7 @@ Appli sur mesure pour réviser ses cours de danse en vidéo et tenir un **catalo
 
 ## 1. Principes
 
-- **Les vidéos restent disponibles.** Une vidéo ajoutée une fois est accessible sur tous mes appareils (téléphone et PC), sans réimport. Elle reste dans mon OneDrive (privé, derrière mon compte Microsoft) : l'appli la lit de là, sans la copier chez un autre fournisseur.
+- **Les vidéos restent disponibles.** Une vidéo ajoutée une fois est accessible sur tous mes appareils (téléphone et PC), sans réimport. Elle est rangée dans mon Google Drive (privé, derrière mon compte Google), dans un dossier créé par l'appli, et chaque appareil la télécharge à la première ouverture.
 - **La danse d'abord.** Tout est rangé par danse : bibliothèque, catalogue, grille de comptes.
 - **Le temps musical comme repère.** On navigue, on boucle et on annote en phrases de 8 temps, pas seulement en secondes.
 - **Plusieurs angles, un seul instant.** Quand plusieurs téléphones filment la même démo, on passe d'un angle à l'autre sans perdre le moment.
@@ -78,19 +78,20 @@ La détection du tempo actuelle (`tempo.js`) sert de base ; le « 1 » se pose �
 ## 6. Architecture
 
 - **Interface** : appli web installable (PWA), comme aujourd'hui, servie par GitHub Pages. Le dépôt reste public ; il ne contient ni vidéo, ni donnée personnelle, ni clé secrète.
-Choix du 2026-12-15 : **OneDrive** pour la version 1 (pour moi seul). C'est le plus sûr : les vidéos y sont déjà, aucune copie chez un nouveau fournisseur, pas de serveur ni de clé secrète à gérer.
+Choix du 2026-12-16 : **Google Drive** pour la version 1 (pour moi seul), à la place d'OneDrive (prévu le 2026-12-15) : mes vidéos y sont maintenant. Pas de serveur ni de clé secrète à gérer, gratuit (projet Google Cloud sans facturation).
 
-- **Connexion** : mon compte Microsoft (validation en deux étapes conseillée), via Microsoft Graph et une inscription d'appli gratuite (Microsoft Entra, comptes personnels). Connexion OAuth sans secret (PKCE) : rien de confidentiel dans le dépôt public.
-- **Vidéos** : lues directement dans mon dossier OneDrive de vidéos de danse (droit de lecture seulement sur les fichiers). Lecture par les liens de téléchargement temporaires fournis par Graph.
-- **Fiches** (cours, moments, passes, enchaînements, notes) : un fichier JSON dans le dossier réservé à l'appli sur OneDrive (`Applications/Révisions danse`), fusionné fiche par fiche (la plus récente l'emporte), comme l'export actuel.
+- **Connexion** : mon compte Google (validation en deux étapes conseillée), Google Identity Services depuis le navigateur, jeton d'une heure, sans code secret. L'ID client (`config.js`) est public par nature ; il ne marche que depuis les adresses déclarées et pour les utilisateurs tests (appli Google en mode « Test »).
+- **Droits demandés** : `drive.appdata` (dossier caché de l'appli) et `drive.file` (seulement les fichiers créés par l'appli). L'appli ne voit rien d'autre du Drive ; elle ne peut donc pas lire des vidéos copiées à la main dans Drive : elle envoie ses propres copies.
+- **Vidéos** : envoyées par l'appareil qui les a (par morceaux de 8 Mo) dans le dossier « Révisions danse » ; téléchargées par les autres appareils à la première ouverture (ou toutes d'un coup, menu ⋯), puis gardées sur l'appareil. Une vidéo supprimée part dans la corbeille de Drive.
+- **Fiches** (cours, moments, passes, enchaînements, notes) : un fichier JSON dans le dossier caché de l'appli, relu à l'ouverture et en revenant sur l'appli, renvoyé 4 s après chaque modification ; fusionné fiche par fiche (la plus récente l'emporte), suppressions comprises (traces datées). Une fiche de vidéo vierge ne remplace jamais une fiche remplie.
 - **Hors ligne** : toutes les fiches et les dernières vidéos ouvertes restent sur l'appareil (IndexedDB) ; les modifications faites hors ligne sont envoyées au retour du réseau.
-- **Reprise de l'existant** : les fiches actuelles partent dans le fichier OneDrive au premier envoi ; les vidéos sont reconnues par leur nom et leur taille (déjà le cas aujourd'hui).
+- **Reprise de l'existant** : les fiches et les vidéos de l'appareil partent dans Drive à la première connexion ; une même vidéo renommée sur un autre appareil est reconnue à sa taille exacte.
 - **Plus tard, pour le partage** : passer à un stockage pensé pour plusieurs comptes (Cloudflare R2 + Supabase, ou équivalent). L'appli ne passe que par une couche de stockage, qu'on changera à ce moment-là.
 
 ## 7. Étapes
 
 1. **Fondations** : découper `app.js` en modules ; nouveau modèle de données (danse, cours, moment, passe, enchaînement) en local ; sélecteur de danse. *Fait le 2026-12-15 (branche `feat/fondations`).*
-2. **OneDrive, pour moi seul** : connexion Microsoft, lecture des vidéos dans OneDrive, fiches synchronisées entre téléphone et PC, cache hors ligne ; reprise des données actuelles.
+2. **Google Drive, pour moi seul** : connexion Google, vidéos et fiches synchronisées entre téléphone et PC, hors ligne ; reprise des données actuelles. *Codée et testée avec un faux Drive le 2026-12-16 (branche `feat/drive-sync`).*
 3. **Multi-angle** : regroupement en moments, alignement automatique par la musique, changement d'angle dans le lecteur. *Fait le 2026-12-15 (branche `feat/multi-angle`), avant l'étape 2.*
 4. **Catalogue** : création de passes depuis le lecteur, fiches, recherche, enchaînements. *Fait le 2026-12-15 (branche `feat/catalogue`).*
 5. **Grilles par danse et annotations** sur les temps, par rôle.

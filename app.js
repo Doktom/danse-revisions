@@ -19,6 +19,9 @@
 // - sync.js      alignement de deux vidéos par le son
 // - passes.js    passes dans le lecteur (onglet Passes, création d'une passe)
 // - catalogue.js catalogue des passes et des enchaînements, fiches
+// - gdrive.js    accès à Google Drive (connexion, fichier des fiches, envoi / téléchargement des vidéos)
+// - cloud.js     synchronisation PC ↔ téléphone par Google Drive
+// - config.js    réglages publics (ID client Google)
 
 import "./library.js";
 import "./importer.js";
@@ -29,6 +32,7 @@ import "./review.js";
 import "./edit.js";
 import "./angles.js";
 import "./passes.js";
+import "./cloud.js";
 import { openSheet } from "./catalogue.js";
 import { setTab } from "./library.js";
 import { track } from "./pstate.js";

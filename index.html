@@ -31,6 +31,13 @@
     <input id="folder-input" type="file" webkitdirectory multiple hidden>
 
     <div id="menu" class="menu" hidden>
+      <div id="cloud-menu" class="cloud-menu" hidden>
+        <p class="small"><b>Google Drive</b> <span id="cloud-info" class="muted"></span></p>
+        <button data-action="cloud-connect">Connecter Google Drive</button>
+        <button data-action="cloud-sync" hidden>Synchroniser maintenant</button>
+        <button data-action="cloud-download" hidden>Télécharger toutes les vidéos sur cet appareil</button>
+        <button data-action="cloud-disconnect" hidden>Déconnecter Google Drive</button>
+      </div>
       <button data-action="pick-folder" hidden>Choisir le dossier de vidéos (synchronisation)</button>
       <button data-action="import-files">Ajouter des vidéos depuis Fichiers / OneDrive</button>
       <button data-action="import-folder">Importer un dossier de vidéos</button>
@@ -40,6 +47,7 @@
     </div>
 
     <p id="import-progress" class="banner" hidden></p>
+    <button id="cloud-banner" class="banner reconnect" hidden></button>
     <button id="folder-reconnect" class="banner reconnect" hidden></button>
 
     <div class="tabs dance-tabs" id="dance-tabs" role="tablist" aria-label="Danse"></div>
