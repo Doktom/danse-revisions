@@ -155,7 +155,8 @@ async function importFiles(all) {
     try {
       const id = videoId(file);
       const existing = await getMeta(id);
-      if (existing && existing.hasVideo) { skipped++; continue; }
+      // Déjà là seulement si le fichier est bien stocké : si le navigateur l'a effacé, on le remet (notes conservées).
+      if (existing && existing.hasVideo && (await getBlob(id))) { skipped++; continue; }
       await putBlob(id, file);
       const { thumb, duration } = await snapshot(file);
       const meta = existing ? { ...existing, hasVideo: true } : newMeta(file);
@@ -174,6 +175,7 @@ async function importFiles(all) {
       failed && `${failed} en échec (espace plein ?)`].filter(Boolean).join(", ") + ".";
   setTimeout(() => (banner.hidden = true), 5000);
   if (navigator.storage?.persist) navigator.storage.persist();
+  scheduleBackup();
   refresh();
 }
 
@@ -208,12 +210,55 @@ function frame(v) {
 const canPickFolder = "showDirectoryPicker" in window;
 $('[data-action="pick-folder"]').hidden = !canPickFolder;
 
+// Sauvegarde automatique des notes : un fichier JSON dans le dossier des vidéos (donc sur OneDrive), relu au lancement.
+const NOTES_FILE = "danse-revisions-notes.json";
+const RW = { mode: "readwrite" };
+let folderDir = null, backupTimer;
+
+async function writableDir(dir, ask) {
+  return (await dir.queryPermission(RW)) === "granted" || (ask && (await dir.requestPermission(RW)) === "granted");
+}
+
+async function backupNotes(ask = false) {
+  if (!folderDir) return false;
+  try {
+    if (!(await writableDir(folderDir, ask))) return false;
+    const fh = await folderDir.getFileHandle(NOTES_FILE, { create: true });
+    const w = await fh.createWritable();
+    await w.write(JSON.stringify(await exportPayload(), null, 1));
+    await w.close();
+    return true;
+  } catch (err) { console.error(err); return false; }
+}
+
+function scheduleBackup() {
+  if (!folderDir) return;
+  clearTimeout(backupTimer);
+  backupTimer = setTimeout(() => backupNotes(), 2000);
+}
+
+// Relit le fichier de notes du dossier et garde, pour chaque vidéo, la fiche la plus récente.
+async function restoreNotes(dir) {
+  try {
+    const fh = await dir.getFileHandle(NOTES_FILE);
+    return await mergeData(JSON.parse(await (await fh.getFile()).text()));
+  } catch (err) {
+    if (err.name !== "NotFoundError") console.error(err);
+    return 0;
+  }
+}
+
+function setFolder(dir) {
+  folderDir = dir;
+  $("#btn-sync").hidden = false;
+  $("#btn-sync").title = `Importer les nouvelles vidéos de « ${dir.name} » et sauvegarder les notes`;
+}
+
 async function pickFolder() {
   try {
-    const dir = await window.showDirectoryPicker({ id: "videos-danse", mode: "read" });
+    const dir = await window.showDirectoryPicker({ id: "videos-danse", mode: "readwrite" });
     await setSetting("folder", dir);
-    $("#btn-sync").hidden = false;
-    $("#btn-sync").title = `Importer les nouvelles vidéos de « ${dir.name} »`;
+    setFolder(dir);
     syncFolder(dir);
   } catch (err) { if (err.name !== "AbortError") console.error(err); }
 }
@@ -221,7 +266,9 @@ async function pickFolder() {
 async function syncFolder(dir) {
   dir ||= await getSetting("folder");
   if (!dir) return pickFolder();
-  if ((await dir.queryPermission({ mode: "read" })) !== "granted" && (await dir.requestPermission({ mode: "read" })) !== "granted") return;
+  if (!(await writableDir(dir, true))) { toast("Accès au dossier refusé : les notes ne seront pas sauvegardées dedans."); return; }
+  setFolder(dir);
+  const restored = await restoreNotes(dir);
   const files = [];
   const walk = async (d) => {
     for await (const e of d.values()) {
@@ -230,13 +277,17 @@ async function syncFolder(dir) {
     }
   };
   try { await walk(dir); } catch (err) { console.error(err); toast("Dossier introuvable : choisissez-le à nouveau (menu ⋯)."); return; }
-  importFiles(files);
+  await importFiles(files);
+  const saved = await backupNotes(true);
+  toast([restored && `${restored} fiche${restored > 1 ? "s" : ""} reprise${restored > 1 ? "s" : ""} du dossier`, saved && "notes sauvegardées dans le dossier"].filter(Boolean).join(", ") || "Dossier synchronisé.");
 }
 $("#btn-sync").addEventListener("click", () => syncFolder());
-if (canPickFolder) getSetting("folder").then((dir) => {
+
+// Au lancement : si l'accès au dossier est encore accordé, on reprend les notes du dossier sans rien demander.
+if (canPickFolder) getSetting("folder").then(async (dir) => {
   if (!dir) return;
-  $("#btn-sync").hidden = false;
-  $("#btn-sync").title = `Importer les nouvelles vidéos de « ${dir.name} »`;
+  setFolder(dir);
+  if (await writableDir(dir, false) && (await restoreNotes(dir))) refresh();
 }).catch(() => {});
 
 // ---------- Lecteur ----------
@@ -256,6 +307,7 @@ async function openPlayer(id) {
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = blob ? URL.createObjectURL(blob) : "";
   video.src = objectUrl;
+  if (!blob) toast("Fichier vidéo absent de cet appareil : réimportez-le (menu ⋯), vos notes et repères sont conservés.");
   Object.assign(loop, { a: null, b: null, on: false, by8: false, label: "" });
   setSpeed(1);
   current.counts ||= { bpm: 0, offset: 0, confidence: 0, anchors: [] };
@@ -286,6 +338,7 @@ function renderSiblings() {
 
 function save(meta = current) {
   meta.updatedAt = new Date().toISOString();
+  scheduleBackup();
   return putMeta(meta);
 }
 
@@ -535,6 +588,15 @@ $("#notes").addEventListener("input", () => {
   const meta = current, text = $("#notes").value;
   saveTimer = setTimeout(() => { meta.notes = text; save(meta); }, 400);
 });
+// Écrit tout de suite les notes en cours de frappe si l'appli se ferme ou passe en arrière-plan.
+function flushNotes() {
+  if (!current || $("#notes").value === current.notes) return;
+  clearTimeout(saveTimer);
+  current.notes = $("#notes").value;
+  save(current);
+}
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushNotes(); });
+addEventListener("pagehide", flushNotes);
 
 // ---------- Révision du cours ----------
 // Le niveau, l'état et la révision espacée s'appliquent à toutes les vidéos du cours.
@@ -842,8 +904,12 @@ $("#menu").addEventListener("click", (e) => {
   if (action === "import-folder") $("#folder-input").click();
 });
 
+async function exportPayload() {
+  return { app: "danse-revisions", version: 1, exportedAt: new Date().toISOString(), videos: (await allMeta()).map(({ hasVideo, ...m }) => m) };
+}
+
 async function exportData() {
-  const data = { app: "danse-revisions", version: 1, exportedAt: new Date().toISOString(), videos: (await allMeta()).map(({ hasVideo, ...m }) => m) };
+  const data = await exportPayload();
   const file = new File([JSON.stringify(data, null, 1)], `danse-revisions-${today()}.json`, { type: "application/json" });
   if (navigator.canShare?.({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {
     try { await navigator.share({ files: [file], title: "Mes notes de danse" }); return; } catch (err) { if (err.name === "AbortError") return; }
@@ -854,20 +920,24 @@ async function exportData() {
 }
 
 // Fusion : pour chaque vidéo, la fiche modifiée le plus récemment l'emporte.
+async function mergeData(data) {
+  if (data.app !== "danse-revisions" || !Array.isArray(data.videos)) throw new Error("format");
+  let updated = 0;
+  for (const v of data.videos) {
+    const existing = await getMeta(v.id);
+    if (existing && (existing.updatedAt || "") >= (v.updatedAt || "")) continue;
+    await putMeta({ ...v, thumb: existing?.thumb || v.thumb || "", hasVideo: !!existing?.hasVideo });
+    updated++;
+  }
+  return updated;
+}
+
 $("#data-input").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   e.target.value = "";
   if (!file) return;
   try {
-    const data = JSON.parse(await file.text());
-    if (data.app !== "danse-revisions" || !Array.isArray(data.videos)) throw new Error("format");
-    let updated = 0;
-    for (const v of data.videos) {
-      const existing = await getMeta(v.id);
-      if (existing && (existing.updatedAt || "") >= (v.updatedAt || "")) continue;
-      await putMeta({ ...v, thumb: existing?.thumb || v.thumb || "", hasVideo: !!existing?.hasVideo });
-      updated++;
-    }
+    const updated = await mergeData(JSON.parse(await file.text()));
     alert(`${updated} fiche${updated > 1 ? "s" : ""} mise${updated > 1 ? "s" : ""} à jour.`);
     refresh();
   } catch {
@@ -877,5 +947,7 @@ $("#data-input").addEventListener("change", async (e) => {
 
 // ---------- Démarrage ----------
 
-if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js");
+// Demande dès le démarrage que le navigateur ne purge pas les vidéos et les notes (sinon il peut le faire si l'espace manque).
+navigator.storage?.persist?.().catch(() => {});
+if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
 route();
