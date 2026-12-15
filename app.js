@@ -1,4 +1,4 @@
-import { allMeta, getMeta, putMeta, getBlob, putBlob, removeVideo, newMeta, videoId, getSetting, setSetting } from "./db.js";
+import { allMeta, getMeta, putMeta, getBlob, blobKeys, putBlob, removeVideo, newMeta, videoId, getSetting, setSetting } from "./db.js";
 import { detectTempo } from "./tempo.js";
 import { detectChapters } from "./chapters.js";
 
@@ -60,8 +60,12 @@ const videoLabel = (course, m) => m.title || (course.videos.length > 1 ? `Vidéo
 
 // ---------- Bibliothèque ----------
 
+let lostIds = new Set(); // fiches dont le fichier vidéo n'est plus dans le stockage du navigateur
+
 async function refresh() {
   metas = await allMeta();
+  const stored = new Set(await blobKeys());
+  lostIds = new Set(metas.filter((m) => m.hasVideo && !stored.has(m.id)).map((m) => m.id));
   renderLibrary();
 }
 
@@ -120,6 +124,7 @@ function courseCard(c) {
         <strong class="ellipsis2">${esc(c.title)}</strong>
         <span class="muted small">${esc([c.level === NO_LEVEL ? "" : c.level, `${n} vidéo${n > 1 ? "s" : ""}`, c.duration ? fmtMinutes(c.duration) : ""].filter(Boolean).join(" · "))}</span>
         <span class="badges">
+          ${c.videos.some((v) => lostIds.has(v.id)) ? `<span class="badge lost">Vidéo absente</span>` : ""}
           ${c.level === NO_LEVEL ? `<span class="badge warn">Niveau ?</span>` : ""}
           ${c.due ? `<span class="badge due">${c.review?.last ? "À réviser" : "Nouveau"}</span>` : ""}
           ${c.review?.last || c.status !== "a-travailler" ? `<span class="badge st-${c.status}">${STATUSES[c.status]}</span>` : ""}
@@ -150,13 +155,14 @@ async function importFiles(all) {
   const banner = $("#import-progress");
   banner.hidden = false;
   let added = 0, skipped = 0, failed = 0;
+  const stored = new Set(await blobKeys());
   for (const [i, file] of files.entries()) {
     banner.textContent = `Import ${i + 1}/${files.length} : ${file.name}…`;
     try {
       const id = videoId(file);
       const existing = await getMeta(id);
       // Déjà là seulement si le fichier est bien stocké : si le navigateur l'a effacé, on le remet (notes conservées).
-      if (existing && existing.hasVideo && (await getBlob(id))) { skipped++; continue; }
+      if (existing && existing.hasVideo && stored.has(id)) { skipped++; continue; }
       await putBlob(id, file);
       const { thumb, duration } = await snapshot(file);
       const meta = existing ? { ...existing, hasVideo: true } : newMeta(file);
@@ -287,7 +293,12 @@ $("#btn-sync").addEventListener("click", () => syncFolder());
 if (canPickFolder) getSetting("folder").then(async (dir) => {
   if (!dir) return;
   setFolder(dir);
-  if (await writableDir(dir, false) && (await restoreNotes(dir))) refresh();
+  if (await writableDir(dir, false)) { syncFolder(dir); return; }
+  // Le navigateur redemande l'accès au dossier après chaque redémarrage : un seul appui suffit pour tout retrouver.
+  const b = $("#folder-reconnect");
+  b.textContent = `Reconnecter le dossier « ${dir.name} » : toucher pour retrouver les vidéos et les notes`;
+  b.hidden = false;
+  b.onclick = async () => { b.hidden = true; await syncFolder(dir); };
 }).catch(() => {});
 
 // ---------- Lecteur ----------

@@ -37,6 +37,7 @@ export const allMeta = () => run("meta", "readonly", (s) => s.getAll());
 export const getMeta = (id) => run("meta", "readonly", (s) => s.get(id));
 export const putMeta = (meta) => run("meta", "readwrite", (s) => s.put(meta));
 export const getBlob = (id) => run("blobs", "readonly", (s) => s.get(id)).then((r) => r && r.blob);
+export const blobKeys = () => run("blobs", "readonly", (s) => s.getAllKeys());
 export const putBlob = (id, blob) => run("blobs", "readwrite", (s) => s.put({ id, blob }));
 export const getSetting = (key) => run("settings", "readonly", (s) => s.get(key)).then((r) => r && r.value);
 export const setSetting = (key, value) => run("settings", "readwrite", (s) => s.put({ key, value }));
