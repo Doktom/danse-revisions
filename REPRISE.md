@@ -42,12 +42,14 @@ Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements
 
 ## Vidéos
 
+- Vérifié le 2026-12-15 (toutes les branches, tout l'historique) : aucune vidéo ni image dans le dépôt, aucun objet de plus de 500 Ko, `NOTES-LOCALES.md` jamais envoyé, aucun chemin OneDrive ni nom de prof. `.gitignore` bloque `*.mp4 *.mov *.webm *.m4v`.
+- Dans l'appli, les vidéos sont copiées dans le stockage du navigateur de chaque appareil : elles ne passent jamais par GitHub Pages ni par un serveur.
 - Les vidéos de cours sont sur OneDrive, nommées « AAAA-MM-JJ Danse [Niveau] [- vidéo n] [id].mp4 ». Elles ne vont jamais dans le dépôt.
 - Emplacement, origine et méthode pour récupérer les nouvelles : `NOTES-LOCALES.md` (sur le PC seulement, ignoré par Git).
 - Avant tout partage : demander l'accord du prof et des élèves filmés.
 
 ## Prochaine étape
 
-1. Essayer `feat/catalogue` (qui contient les étapes 1 et 3) avec les vraies vidéos, PC Chrome puis téléphone : créer les passes des derniers cours. Au prochain cours, filmer une démo avec deux téléphones pour essayer les angles. Puis fusionner dans `main`.
+1. Essayer `feat/catalogue` (qui contient les étapes 1 et 3) avec les vraies vidéos, PC Chrome puis téléphone Android (import depuis OneDrive avec « + Vidéos », sans la vidéo collective du 13 oct. ni les deux vidéos du festival, très lourdes) : créer les passes des derniers cours. Au prochain cours, filmer une démo avec deux téléphones pour essayer les angles. Puis fusionner dans `main`.
 2. Étape 2 de `SPEC.md` : OneDrive pour moi seul (connexion Microsoft, vidéos lues dans OneDrive, fiches synchronisées). Il faut d'abord créer une inscription d'appli gratuite chez Microsoft (Entra) : Claude donne la marche à suivre.
 3. Ensuite : grilles par danse et annotations (étape 5), révision par passe et mode entraînement (étape 6).
