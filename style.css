@@ -91,6 +91,12 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .panel.disabled { opacity: .5; pointer-events: none; }
 /* Angles : barre sous les commandes du lecteur, liste dans l'onglet */
 .angle-bar { padding: 6px 0 2px; }
+.thumb .angles-tag {
+  position: absolute; left: 4px; top: 4px; font-size: .75rem; font-weight: 700;
+  background: var(--accent); color: var(--accent-ink); padding: 1px 6px; border-radius: 4px;
+}
+.badge.angles { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.sib .sib-angles { color: var(--accent); font-weight: 600; }
 .angle-bar .chip { min-height: 34px; padding: 4px 12px; }
 .angle-list li { display: flex; align-items: center; gap: 6px; }
 .angle-list li > span { flex: 1; }

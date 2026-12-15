@@ -32,7 +32,7 @@ dlg.addEventListener("close", async () => {
 });
 
 $("#btn-delete").addEventListener("click", async () => {
-  if (!confirm(`Supprimer cette vidéo de l'appli ? Le fichier d'origine n'est pas touché, mais ses chapitres et notes sont perdus.`)) return;
+  if (!confirm(`Retirer cette vidéo de l'appli ? Le fichier d'origine n'est pas touché, mais ses chapitres et notes sont perdus. Elle ne reviendra pas à la synchronisation du dossier (pour la remettre : « + Vidéos » et choisir le fichier).`)) return;
   await deleteVideo(ps.current);
   dlg.close("deleted");
   location.hash = "";

@@ -1,7 +1,7 @@
 // Lecteur : ouverture d'une vidéo, lecture, vitesse, miroir, boucles, barre de défilement, raccourcis.
 
 import { getBlob } from "./db.js";
-import { state, load, courseOf, courseView, videosOf, videoLabel } from "./model.js";
+import { state, load, courseOf, courseView, videosOf, videoLabel, momentOf } from "./model.js";
 import { refresh } from "./library.js";
 import { frame } from "./importer.js";
 import { video, ps, loop, save, pct } from "./pstate.js";
@@ -64,7 +64,7 @@ export function renderSiblings() {
   $("#siblings").innerHTML = list.map((m) => `
     <a href="#/v/${encodeURIComponent(m.id)}" class="sib" aria-current="${m.id === ps.current.id}">
       <span class="sib-thumb">${m.thumb ? `<img src="${m.thumb}" alt="">` : ""}</span>
-      <span><b>${esc(videoLabel(view, m))}</b><small>${m.duration ? fmtTime(m.duration) : ""}${m.marks?.length ? ` · ${m.marks.length} ch.` : ""}</small></span>
+      <span><b>${esc(videoLabel(view, m))}</b><small>${m.duration ? fmtTime(m.duration) : ""}${m.marks?.length ? ` · ${m.marks.length} ch.` : ""}${(momentOf(m)?.angles.length || 1) > 1 ? ` · <span class="sib-angles">🎥 ${momentOf(m).angles.length}</span>` : ""}</small></span>
     </a>`).join("");
 }
 
@@ -116,7 +116,7 @@ video.addEventListener("play", () => { $("#btn-play").textContent = "❚❚"; $(
 video.addEventListener("pause", () => { $("#btn-play").textContent = "▶"; $("#btn-play").ariaLabel = "Lecture"; $("#play-hint").hidden = false; keepAwake(false); });
 video.addEventListener("loadeddata", async () => {
   const v = ps.current;
-  if (v && !v.thumb) { v.thumb = frame(video); v.duration ||= video.duration; await save(v); }
+  if (v && !v.thumb) { v.thumb = frame(video); if (!v.duration && isFinite(video.duration)) v.duration = video.duration; await save(v); }
 });
 const seek = (d) => { video.currentTime = Math.min(Math.max(0, video.currentTime + d), video.duration || 0); };
 
@@ -189,13 +189,28 @@ scrub.addEventListener("input", () => {
   if (video.fastSeek && dragging) video.fastSeek(t); else video.currentTime = t;
   $("#t-cur").textContent = fmtTime(t);
 });
+// Durée inconnue (certains .webm) : on va à la fin pour la connaître, puis on revient où on était.
 video.addEventListener("loadedmetadata", () => {
-  scrub.max = video.duration || 1;
+  if (isFinite(video.duration)) return;
+  const back = video.currentTime;
+  video.addEventListener("durationchange", function fix() {
+    if (!isFinite(video.duration)) return;
+    video.removeEventListener("durationchange", fix);
+    if (video.currentTime > video.duration - 0.5) video.currentTime = back;
+    scrub.max = video.duration; $("#t-dur").textContent = fmtTime(video.duration);
+    const v = ps.current;
+    if (v && (!v.duration || !isFinite(v.duration))) { v.duration = video.duration; save(v); renderHeader(); }
+    renderTicks(); renderCounts();
+  });
+  video.currentTime = 1e9;
+});
+video.addEventListener("loadedmetadata", () => {
+  scrub.max = isFinite(video.duration) ? video.duration : 1;
   $("#t-dur").textContent = fmtTime(video.duration);
   const v = ps.current;
   if (v) {
     applyMirror();
-    if (!v.duration && video.duration) { v.duration = video.duration; save(v); renderHeader(); }
+    if ((!v.duration || !isFinite(v.duration)) && isFinite(video.duration) && video.duration) { v.duration = video.duration; save(v); renderHeader(); }
   }
   renderTicks(); renderCounts();
 });

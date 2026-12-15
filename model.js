@@ -1,10 +1,10 @@
 // Modèle de données : cours, vidéos, moments, passes, enchaînements.
 // Tout est gardé en mémoire dans `state` et écrit dans IndexedDB à chaque modification.
 
-import { STORES, getAll, getOne, putOne, delOne, delBlob } from "./db.js";
+import { STORES, getAll, getOne, putOne, delOne, delBlob, getSetting, setSetting } from "./db.js";
 import { DEFAULT_DANCE, NO_LEVEL, STATUS_ORDER, danceId, fmtDay, today, uid, now } from "./util.js";
 
-export const state = { videos: [], courses: [], moments: [], passes: [], sequences: [], dance: DEFAULT_DANCE };
+export const state = { videos: [], courses: [], moments: [], passes: [], sequences: [], excluded: [], dance: DEFAULT_DANCE };
 const LISTS = { meta: "videos", courses: "courses", moments: "moments", passes: "passes", sequences: "sequences" };
 
 // Prévenu à chaque enregistrement (sauvegarde automatique dans le dossier).
@@ -18,6 +18,7 @@ export function load() {
   const run = async () => {
     const lists = await Promise.all(STORES.map(getAll));
     STORES.forEach((s, i) => (state[LISTS[s]] = lists[i]));
+    state.excluded = (await getSetting("excluded")) || [];
     await migrate();
   };
   return (loading = loading.then(run, run));
@@ -78,7 +79,7 @@ export function courseView(c, videos = videosOf(c.id)) {
     course: c, id: c.id, dance: c.dance, date: c.date, level: c.level || NO_LEVEL,
     status: c.status, review: c.review, videos,
     title: c.date ? fmtDay(c.date) : c.title || first?.title || first?.fileName || "Cours",
-    duration: videos.reduce((s, v) => s + (v.duration || 0), 0),
+    duration: videos.reduce((s, v) => s + (isFinite(v.duration) ? v.duration || 0 : 0), 0),
     due: isDue(c),
     chapters: videos.reduce((s, v) => s + (v.marks?.length || 0), 0),
     angles: Math.max(1, ...videos.map((v) => momentOf(v)?.angles.length || 1)), // le plus d'angles d'une même démo
@@ -218,7 +219,20 @@ export async function attachVideo(v, key) {
 
 // ---------- Suppression ----------
 
-export async function deleteVideo(v) {
+// Vidéos écartées : supprimées de l'appli, elles ne reviennent pas à la synchronisation du dossier.
+// Une entrée { id, fileName, at, included? } : la plus récente l'emporte entre appareils ; « included » = réintégrée.
+export const isExcluded = (id) => state.excluded.some((e) => e.id === id && !e.included);
+
+async function setExcluded(id, fileName, included) {
+  const e = state.excluded.find((x) => x.id === id);
+  if (e) Object.assign(e, { at: now(), included }); else state.excluded.push({ id, fileName, at: now(), included });
+  await setSetting("excluded", state.excluded);
+  listeners.forEach((fn) => fn());
+}
+export const includeVideo = (id, fileName) => isExcluded(id) ? setExcluded(id, fileName, false) : null;
+
+export async function deleteVideo(v, { exclude = true } = {}) {
+  if (exclude) await setExcluded(v.id, v.fileName, false);
   await delBlob(v.id);
   await removeRecord("meta", v.id);
   const m = momentOf(v);
@@ -276,6 +290,7 @@ export function exportPayload() {
     app: "danse-revisions", version: 2, exportedAt: now(),
     videos: state.videos.map(({ hasVideo, ...v }) => v),
     courses: state.courses, moments: state.moments, passes: state.passes, sequences: state.sequences,
+    excluded: state.excluded,
   };
 }
 
@@ -301,5 +316,20 @@ export async function mergeData(data) {
     }
   }
   await load();
+  // Vidéos écartées sur un autre appareil : la décision la plus récente l'emporte, et elles sont retirées ici aussi.
+  if (Array.isArray(data.excluded) && data.excluded.length) {
+    let changed = false;
+    for (const e of data.excluded) {
+      if (!e?.id) continue;
+      const mine = state.excluded.find((x) => x.id === e.id);
+      if (mine && (mine.at || "") >= (e.at || "")) continue;
+      if (mine) Object.assign(mine, e); else state.excluded.push({ ...e });
+      changed = true;
+    }
+    if (changed) {
+      await setSetting("excluded", state.excluded);
+      for (const v of state.videos.filter((x) => isExcluded(x.id))) { await deleteVideo(v, { exclude: false }); updated++; }
+    }
+  }
   return updated;
 }

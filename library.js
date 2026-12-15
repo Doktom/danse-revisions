@@ -73,7 +73,7 @@ function courseCard(c) {
   const n = c.videos.length;
   return `
     <li><a class="card" href="#/v/${encodeURIComponent(c.videos[0].id)}">
-      <div class="thumb">${first.thumb ? `<img src="${first.thumb}" alt="" loading="lazy">` : ""}${n > 1 ? `<span class="count">${n}</span>` : ""}</div>
+      <div class="thumb">${first.thumb ? `<img src="${first.thumb}" alt="" loading="lazy">` : ""}${c.angles > 1 ? `<span class="angles-tag" title="Même démo filmée sous ${c.angles} angles">🎥 ${c.angles}</span>` : ""}${n > 1 ? `<span class="count">${n}</span>` : ""}</div>
       <div class="info">
         <strong class="ellipsis2">${esc(c.title)}</strong>
         <span class="muted small">${esc([c.level === NO_LEVEL ? "" : c.level, plural(n, "vidéo"), c.duration ? fmtMinutes(c.duration) : ""].filter(Boolean).join(" · "))}</span>
@@ -82,7 +82,7 @@ function courseCard(c) {
           ${c.level === NO_LEVEL ? `<span class="badge warn">Niveau ?</span>` : ""}
           ${c.due ? `<span class="badge due">${c.review?.last ? "À réviser" : "Nouveau"}</span>` : ""}
           ${c.review?.last || c.status !== "a-travailler" ? `<span class="badge st-${c.status}">${STATUSES[c.status]}</span>` : ""}
-          ${c.angles > 1 ? `<span class="badge">🎥 ${c.angles} angles</span>` : ""}
+          ${c.angles > 1 ? `<span class="badge angles">🎥 ${c.angles} angles</span>` : ""}
           ${c.chapters ? `<span class="badge">${plural(c.chapters, "chapitre")}</span>` : ""}
         </span>
       </div>

@@ -23,6 +23,12 @@ Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements
   - Recherche automatique à l'ouverture d'une vidéo, une fois par paire de vidéos du même cours ; reliées en un moment si elles correspondent. Barre 🎥 sous la vidéo : changement d'angle au même instant (vitesse, lecture et boucle gardées). Grille des comptes commune aux angles. Onglet « Angles » : relier / délier, décalage ±0,1 s, chercher à nouveau. Badge « 🎥 2 angles » dans la bibliothèque.
   - Testé de bout en bout avec un vrai second angle (extrait réenregistré d'une vidéo du 10 nov., 10 s plus tard) : relié tout seul (9,994 s), changement d'angle juste, « 1 » partagé, boucle suivie.
   - 2026-09-29 vidéo 1 (1080p) : son illisible dans le navigateur intégré, elle est ignorée pour les angles.
+- Revue des 25 vidéos du dossier BACHATA (dont 2 du festival Normandie SBF 2025, à la racine du dossier) le 2026-12-15 :
+  - Aucune paire filmée sous deux angles. Pour la démo, un angle simulé de la démo du 8 déc. (recadrée, son filtré, à partir de 20 s) a été ajouté dans l'appli du navigateur intégré seulement : relié tout seul à 19,992 s.
+  - Une seule vidéo collective (toute la classe danse) : « 2026-10-13 Bachata Inter - vidéo 2 ». Les autres montrent les profs. Retirée de l'appli du navigateur intégré ; sur tes appareils, la retirer avec ✎ → Supprimer.
+  - « 2026-09-29 Bachata - vidéo 1 » (1080p) reste illisible dans le navigateur intégré : ni images ni son, impossible de dire si elle est collective ou si c'est un autre angle de la vidéo 2.
+- Vidéos retirées de l'appli : gardées dans une liste « écartées » (réglage `excluded`, exportée avec les notes) ; la synchronisation du dossier ne les réimporte plus. « + Vidéos » avec le fichier les remet.
+- Tag multi-angle : macaron « 🎥 N » sur la vignette du cours, badge rose « 🎥 N angles », 🎥 dans la liste des vidéos du cours.
 - Non vérifié : avec de vraies vidéos filmées en même temps (il n'y en a pas encore) ; avec les vraies vidéos sur PC (Chrome) et sur téléphone ; « ⟳ Dossier » (pas de sélecteur de dossier dans le navigateur intégré). Le navigateur intégré refuse le service worker (erreur dans la console, déjà présente avant).
 
 ## Vidéos

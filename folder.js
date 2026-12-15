@@ -77,7 +77,7 @@ async function syncFolder(dir) {
     }
   };
   try { await walk(dir); } catch (err) { console.error(err); toast("Dossier introuvable : choisissez-le à nouveau (menu ⋯)."); return; }
-  await importFiles(files);
+  await importFiles(files, { fromFolder: true });
   const saved = await backupNotes(true);
   if (restored) await refresh();
   toast([restored && `${plural(restored, "fiche reprise", "fiches reprises")} du dossier`, saved && "notes sauvegardées dans le dossier"].filter(Boolean).join(", ") || "Dossier synchronisé.");
