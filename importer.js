@@ -9,6 +9,7 @@ const isVideoFile = (f) => f.type.startsWith("video/") || /\.(mp4|mov|m4v|webm)$
 
 $("#btn-import").addEventListener("click", () => $("#file-input").click());
 $("#file-input").addEventListener("change", (e) => { importFiles([...e.target.files]); e.target.value = ""; });
+$("#any-input").addEventListener("change", (e) => { importFiles([...e.target.files]); e.target.value = ""; });
 $("#folder-input").addEventListener("change", (e) => { importFiles([...e.target.files], { fromFolder: true }); e.target.value = ""; });
 
 // Depuis un dossier, les vidéos écartées (supprimées de l'appli) sont ignorées ; choisies une à une avec « + Vidéos », elles reviennent.

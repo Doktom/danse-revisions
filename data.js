@@ -21,6 +21,7 @@ $("#menu").addEventListener("click", (e) => {
   if (action === "export") exportData();
   if (action === "import-data") $("#data-input").click();
   if (action === "import-folder") $("#folder-input").click();
+  if (action === "import-files") $("#any-input").click();
 });
 
 async function exportData() {

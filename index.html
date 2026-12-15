@@ -25,11 +25,14 @@
       </div>
     </header>
     <input id="file-input" type="file" accept="video/*" multiple hidden>
+    <!-- Sans filtre de type : Android ouvre alors le sélecteur de fichiers complet (OneDrive, Drive…) au lieu de la galerie -->
+    <input id="any-input" type="file" multiple hidden>
     <input id="data-input" type="file" accept="application/json,.json" hidden>
     <input id="folder-input" type="file" webkitdirectory multiple hidden>
 
     <div id="menu" class="menu" hidden>
       <button data-action="pick-folder" hidden>Choisir le dossier de vidéos (synchronisation)</button>
+      <button data-action="import-files">Ajouter des vidéos depuis Fichiers / OneDrive</button>
       <button data-action="import-folder">Importer un dossier de vidéos</button>
       <button data-action="export">Exporter mes notes (.json)</button>
       <button data-action="import-data">Importer des notes (.json)</button>
@@ -57,7 +60,8 @@
 
     <div id="empty" class="empty" hidden>
       <p>Aucune vidéo pour l'instant.</p>
-      <p class="muted">Appuyez sur <b>+ Vidéos</b> et choisissez vos vidéos de cours (OneDrive, galerie ou fichiers).
+      <p class="muted">Appuyez sur <b>+ Vidéos</b> et choisissez vos vidéos de cours. Sur téléphone, pour les prendre dans OneDrive :
+        menu <b>⋯</b> → <b>Ajouter des vidéos depuis Fichiers / OneDrive</b>.
         Elles sont copiées dans l'appli et restent disponibles hors ligne.</p>
     </div>
     <p id="empty-dance" class="muted center empty" hidden></p>
