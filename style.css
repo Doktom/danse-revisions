@@ -89,6 +89,11 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .dance-tabs [role="tab"] { font-size: 1rem; min-height: 42px; }
 .dance-tabs [role="tab"][aria-selected="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
 .panel.disabled { opacity: .5; pointer-events: none; }
+/* Angles : barre sous les commandes du lecteur, liste dans l'onglet */
+.angle-bar { padding: 6px 0 2px; }
+.angle-bar .chip { min-height: 34px; padding: 4px 12px; }
+.angle-list li { display: flex; align-items: center; gap: 6px; }
+.angle-list li > span { flex: 1; }
 
 .due-card {
   display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;

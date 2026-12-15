@@ -81,6 +81,7 @@ export function courseView(c, videos = videosOf(c.id)) {
     duration: videos.reduce((s, v) => s + (v.duration || 0), 0),
     due: isDue(c),
     chapters: videos.reduce((s, v) => s + (v.marks?.length || 0), 0),
+    angles: Math.max(1, ...videos.map((v) => momentOf(v)?.angles.length || 1)), // le plus d'angles d'une même démo
   };
 }
 
@@ -130,6 +131,82 @@ export const momentOf = (v) => state.moments.find((m) => m.id === v?.momentId);
 
 export async function createMoment(v) {
   return saveMoment({ id: uid("m"), owner: "me", courseId: v.courseId, title: "", angles: [{ videoId: v.id, offset: 0 }], addedAt: now() });
+}
+
+// Horloge d'un moment : temps du moment = temps de la vidéo + décalage de son angle.
+export const angleOf = (v) => momentOf(v)?.angles.find((a) => a.videoId === v.id);
+export const angleOffset = (v) => angleOf(v)?.offset || 0;
+export const anglesOf = (v) => (momentOf(v)?.angles || [])
+  .map((a) => ({ ...a, video: state.videos.find((x) => x.id === a.videoId) }))
+  .filter((a) => a.video);
+
+// Relie b à a comme un autre angle de la même démo. `offset` : instant de a (en s) où commence b.
+// Les angles déjà reliés à b suivent. Les vidéos sans grille de comptes reçoivent celle d'un autre angle.
+export async function linkAngles(a, b, offset) {
+  const ma = momentOf(a), mb = momentOf(b);
+  if (!ma || !mb) return;
+  if (ma.id !== mb.id) {
+    const delta = angleOffset(a) + offset - angleOffset(b);
+    for (const ang of mb.angles) {
+      ma.angles.push({ videoId: ang.videoId, offset: Math.round((ang.offset + delta) * 1000) / 1000 });
+      const v = state.videos.find((x) => x.id === ang.videoId);
+      if (v) { v.momentId = ma.id; await saveVideo(v); }
+    }
+    await removeRecord("moments", mb.id);
+  } else {
+    angleOf(b).offset = Math.round((angleOffset(a) + offset) * 1000) / 1000;
+  }
+  await saveMoment(ma);
+  await shareCounts(ma);
+  return ma;
+}
+
+// Le « 1 » posé sur un angle vaut pour les autres : on recopie la grille sur les angles qui n'en ont pas.
+async function shareCounts(m) {
+  const angles = m.angles.map((a) => ({ ...a, v: state.videos.find((x) => x.id === a.videoId) })).filter((a) => a.v);
+  const src = angles.find((a) => a.v.counts?.anchors?.length);
+  if (!src) return;
+  for (const a of angles) {
+    if (a === src || a.v.counts?.anchors?.length) continue;
+    const shift = src.offset - a.offset;
+    a.v.counts = { ...(a.v.counts || {}), bpm: a.v.counts?.bpm || src.v.counts.bpm, offset: a.v.counts?.offset || 0, confidence: a.v.counts?.confidence || 0,
+      anchors: src.v.counts.anchors.map((x) => ({ ...x, t: Math.round((x.t + shift) * 1000) / 1000 })).filter((x) => x.t >= 0) };
+    await saveVideo(a.v);
+  }
+}
+
+// Après une modification de la grille sur un angle : les autres angles reçoivent la même grille, recalée sur leur décalage.
+export async function shareCountsFrom(v) {
+  const m = momentOf(v);
+  if (!m || m.angles.length < 2) return;
+  const from = angleOffset(v);
+  for (const a of m.angles) {
+    const o = state.videos.find((x) => x.id === a.videoId);
+    if (!o || o.id === v.id) continue;
+    const shift = from - a.offset;
+    o.counts = { ...(o.counts || {}), bpm: o.counts?.bpm || v.counts.bpm, offset: o.counts?.offset || 0, confidence: o.counts?.confidence || 0,
+      anchors: v.counts.anchors.map((x) => ({ ...x, t: Math.round((x.t + shift) * 1000) / 1000 })).filter((x) => x.t >= 0) };
+    await saveVideo(o);
+  }
+}
+
+// Sépare une vidéo de son moment : elle redevient une démo à elle seule.
+export async function unlinkAngle(v) {
+  const m = momentOf(v);
+  if (!m || m.angles.length < 2) return;
+  m.angles = m.angles.filter((a) => a.videoId !== v.id);
+  await saveMoment(m);
+  v.momentId = (await createMoment(v)).id;
+  v.syncTried = [...new Set([...(v.syncTried || []), ...m.angles.map((a) => a.videoId)])]; // ne pas les relier de nouveau automatiquement
+  await saveVideo(v);
+}
+
+// Réglage fin de la synchronisation d'un angle (en secondes).
+export async function nudgeAngle(v, d) {
+  const m = momentOf(v), a = angleOf(v);
+  if (!m || !a) return;
+  a.offset = Math.round((a.offset + d) * 1000) / 1000;
+  await saveMoment(m);
 }
 
 // Rattache une vidéo à son cours et à un moment (import, migration).

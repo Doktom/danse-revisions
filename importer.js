@@ -56,7 +56,7 @@ export function snapshot(blob, at = 0.5) {
     const v = document.createElement("video");
     const url = URL.createObjectURL(blob);
     let duration = 0;
-    const done = (thumb = "") => { clearTimeout(timer); URL.revokeObjectURL(url); v.removeAttribute("src"); resolve({ thumb, duration }); };
+    const done = (thumb = "") => { clearTimeout(timer); v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); resolve({ thumb, duration }); };
     const timer = setTimeout(() => done(), 8000);
     v.muted = true; v.playsInline = true; v.preload = "auto";
     v.onloadedmetadata = () => { duration = v.duration || 0; v.currentTime = duration * at; };

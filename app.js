@@ -14,6 +14,8 @@
 // - counts.js    comptes de 8
 // - review.js    révision du cours
 // - edit.js      fiche d'une vidéo
+// - angles.js    plusieurs angles d'une même démo (recherche, changement d'angle)
+// - sync.js      alignement de deux vidéos par le son
 
 import "./library.js";
 import "./importer.js";
@@ -22,6 +24,7 @@ import "./marks.js";
 import "./counts.js";
 import "./review.js";
 import "./edit.js";
+import "./angles.js";
 import { resumeFolder } from "./folder.js";
 import { openPlayer, show } from "./player.js";
 

@@ -99,6 +99,7 @@
         <button id="btn-mirror" aria-pressed="false" title="Miroir">⇋ Miroir</button>
         <button id="btn-loopbar" aria-pressed="false" title="Boucler le chapitre en cours">↻ Boucle</button>
       </div>
+      <div id="angle-bar" class="chips angle-bar" hidden></div>
     </div>
 
     <div id="siblings" class="siblings" hidden></div>
@@ -107,8 +108,18 @@
       <button role="tab" data-tab="chapters" aria-selected="true">Chapitres</button>
       <button role="tab" data-tab="counts" aria-selected="false">Comptes</button>
       <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
+      <button role="tab" data-tab="angles" aria-selected="false" hidden>Angles</button>
       <button role="tab" data-tab="review" aria-selected="false">Révision</button>
     </nav>
+
+    <!-- Angles : autres vidéos de la même démo, filmées en même temps -->
+    <div class="panel" data-panel="angles" hidden>
+      <p id="angles-info" class="muted small"></p>
+      <ul id="angle-list" class="marks angle-list"></ul>
+      <div class="row">
+        <button id="btn-find-angles">Chercher à nouveau</button>
+      </div>
+    </div>
 
     <!-- Chapitres -->
     <div class="panel" data-panel="chapters">

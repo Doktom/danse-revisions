@@ -8,23 +8,29 @@ import { video, ps, loop, save, pct } from "./pstate.js";
 import { renderMarks, chapterAt, analyse } from "./marks.js";
 import { renderCounts, blocks, countAt, anchorAt, jumpBlock } from "./counts.js";
 import { renderCourse } from "./review.js";
+import { renderAngles, findAngles, applySwitch } from "./angles.js";
 import { $, $$, esc, toast, fmtTime, danceName, levelName, SPEEDS } from "./util.js";
 
 let objectUrl = "";
 
 export async function openPlayer(id) {
+  // Changement d'angle : on reprend au même instant de la démo, à la même vitesse, avec la même boucle.
+  const sw = ps.pendingSwitch?.id === id ? ps.pendingSwitch : null;
+  ps.pendingSwitch = null;
   await load();
   const v = state.videos.find((x) => x.id === id);
   if (!v) { location.hash = ""; return; }
   ps.current = v;
   refreshView();
   const blob = await getBlob(id);
-  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  const oldUrl = objectUrl;
   objectUrl = blob ? URL.createObjectURL(blob) : "";
+  if (sw) video.addEventListener("loadedmetadata", () => applySwitch(sw, setLoop), { once: true });
   video.src = objectUrl;
+  if (oldUrl) URL.revokeObjectURL(oldUrl); // après avoir changé de source : l'ancienne n'est plus lue
   if (!blob) toast("Fichier vidéo absent de cet appareil : réimportez-le (menu ⋯), vos notes et repères sont conservés.");
   Object.assign(loop, { a: null, b: null, on: false, by8: false, label: "" });
-  setSpeed(1);
+  setSpeed(sw?.rate || 1);
   v.counts ||= { bpm: 0, offset: 0, confidence: 0, anchors: [] };
   v.chapters ||= { done: false };
   v.marks ||= [];
@@ -32,9 +38,10 @@ export async function openPlayer(id) {
   applyMirror();
   renderHeader(); renderSiblings();
   $("#notes").value = v.notes || "";
-  renderLoop(); renderMarks(); renderCourse(); renderCounts();
-  show("player");
+  renderLoop(); renderMarks(); renderCourse(); renderCounts(); renderAngles();
+  show("player", { keepScroll: !!sw });
   analyse(v, blob);
+  findAngles(v);
 }
 
 // Recalcule la vue du cours de la vidéo affichée (après un changement de niveau, de date…).
@@ -61,11 +68,11 @@ export function renderSiblings() {
     </a>`).join("");
 }
 
-export function show(view) {
+export function show(view, { keepScroll = false } = {}) {
   $("#library").hidden = view !== "library";
   $("#player").hidden = view !== "player";
   if (view === "library") { video.pause(); refresh(); }
-  window.scrollTo(0, 0);
+  if (!keepScroll) window.scrollTo(0, 0);
 }
 
 $("#btn-back").addEventListener("click", () => { location.hash = ""; });

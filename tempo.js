@@ -3,16 +3,19 @@
 // Le « 1 » ne peut pas être deviné : c'est l'utilisateur qui le pose (« Le 1 est ici »).
 // Renvoie aussi le volume sonore au fil de la vidéo (level), utilisé pour les chapitres.
 
-const RATE = 11025;   // échantillonnage réduit : suffisant pour le rythme, léger en mémoire
-const HOP = 128;      // ~11,6 ms par pas d'analyse
+export const RATE = 11025;   // échantillonnage réduit : suffisant pour le rythme, léger en mémoire
+export const HOP = 128;      // ~11,6 ms par pas d'analyse
 const MIN_BPM = 70, MAX_BPM = 170;
 
-export async function detectTempo(blob) {
+// Son de la vidéo en mono, rééchantillonné à RATE.
+export async function decodeMono(blob) {
   const ctx = new OfflineAudioContext(1, RATE, RATE);
   const audio = await ctx.decodeAudioData(await blob.arrayBuffer());
-  const x = audio.getChannelData(0);
+  return audio.getChannelData(0);
+}
 
-  // Enveloppe d'attaque : hausse de l'énergie (log) d'un pas à l'autre.
+// Enveloppe d'attaque : hausse de l'énergie (log) d'un pas à l'autre, moyenne locale (~0,5 s) retirée pour garder les pics.
+export function onsetEnvelope(x) {
   const frames = Math.floor(x.length / HOP);
   const energy = new Float32Array(frames);
   for (let f = 0; f < frames; f++) {
@@ -22,9 +25,15 @@ export async function detectTempo(blob) {
   }
   const onset = new Float32Array(frames);
   for (let f = 1; f < frames; f++) onset[f] = Math.max(0, energy[f] - energy[f - 1]);
-  // Retirer la moyenne locale (~0,5 s) pour garder les pics.
   const w = 22, smooth = movingAverage(onset, w);
   for (let f = 0; f < frames; f++) onset[f] = Math.max(0, onset[f] - smooth[f]);
+  return onset;
+}
+
+export async function detectTempo(blob) {
+  const x = await decodeMono(blob);
+  const onset = onsetEnvelope(x);
+  const frames = onset.length;
 
   // Autocorrélation sur les périodes possibles, pondérée autour de 120 BPM (tempo courant en bachata).
   const dt = HOP / RATE;

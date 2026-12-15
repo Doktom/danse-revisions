@@ -82,6 +82,7 @@ function courseCard(c) {
           ${c.level === NO_LEVEL ? `<span class="badge warn">Niveau ?</span>` : ""}
           ${c.due ? `<span class="badge due">${c.review?.last ? "À réviser" : "Nouveau"}</span>` : ""}
           ${c.review?.last || c.status !== "a-travailler" ? `<span class="badge st-${c.status}">${STATUSES[c.status]}</span>` : ""}
+          ${c.angles > 1 ? `<span class="badge">🎥 ${c.angles} angles</span>` : ""}
           ${c.chapters ? `<span class="badge">${plural(c.chapters, "chapitre")}</span>` : ""}
         </span>
       </div>

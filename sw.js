@@ -1,9 +1,9 @@
 // Réseau d'abord (pour recevoir les mises à jour), cache en secours hors ligne.
 // Les vidéos ne passent pas par ici : elles sont dans IndexedDB.
-const CACHE = "danse-revisions-v7";
+const CACHE = "danse-revisions-v8";
 const FILES = ["./", "index.html", "style.css", "manifest.webmanifest", "icon-192.png", "icon-512.png",
   "app.js", "util.js", "db.js", "model.js", "library.js", "importer.js", "folder.js", "data.js",
-  "player.js", "pstate.js", "marks.js", "counts.js", "review.js", "edit.js", "tempo.js", "chapters.js"];
+  "player.js", "pstate.js", "marks.js", "counts.js", "review.js", "edit.js", "angles.js", "sync.js", "tempo.js", "chapters.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));

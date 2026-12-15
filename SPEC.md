@@ -6,7 +6,7 @@ Appli sur mesure pour réviser ses cours de danse en vidéo et tenir un **catalo
 
 ## 1. Principes
 
-- **Les vidéos restent disponibles.** Une vidéo ajoutée une fois est accessible sur tous mes appareils (téléphone et PC), sans réimport. Elle est stockée en ligne, en privé, accessible à moi seul.
+- **Les vidéos restent disponibles.** Une vidéo ajoutée une fois est accessible sur tous mes appareils (téléphone et PC), sans réimport. Elle reste dans mon OneDrive (privé, derrière mon compte Microsoft) : l'appli la lit de là, sans la copier chez un autre fournisseur.
 - **La danse d'abord.** Tout est rangé par danse : bibliothèque, catalogue, grille de comptes.
 - **Le temps musical comme repère.** On navigue, on boucle et on annote en phrases de 8 temps, pas seulement en secondes.
 - **Plusieurs angles, un seul instant.** Quand plusieurs téléphones filment la même démo, on passe d'un angle à l'autre sans perdre le moment.
@@ -73,22 +73,25 @@ La détection du tempo actuelle (`tempo.js`) sert de base ; le « 1 » se pose �
   - **Membre** : regarde, ajoute ses notes personnelles et suit sa révision.
 - **Commun** à tous : cours, vidéos, moments, grilles, passes, enchaînements, annotations publiques.
 - **Personnel** : rôle de danse (leader / follower), notes privées, état de révision.
-- **Consentement** : les personnes filmées (prof, élèves) doivent être d'accord pour que les vidéos soient stockées en ligne, même en privé. Possibilité de retirer une vidéo à tout moment.
+- **Consentement** : les personnes filmées (prof, élèves) doivent être d'accord pour que les vidéos soient partagées, même en privé. Possibilité de retirer une vidéo à tout moment.
 
 ## 6. Architecture
 
 - **Interface** : appli web installable (PWA), comme aujourd'hui, servie par GitHub Pages. Le dépôt reste public ; il ne contient ni vidéo, ni donnée personnelle, ni clé secrète.
-- **Compte et données** : Supabase (connexion, base Postgres, règles d'accès par ligne : en version 1, seul mon compte lit et écrit).
-- **Vidéos** : Cloudflare R2 (pas de frais de sortie). Envoi et lecture par des liens signés de courte durée, délivrés par une petite fonction (Cloudflare Worker ou fonction Supabase) qui vérifie que la personne est connectée et autorisée.
-- **Taille** : les vidéos sont réduites avant l'envoi si possible (720p), pour tenir dans l'offre gratuite plus longtemps. Offres gratuites et limites à vérifier au moment de créer les comptes.
-- **Hors ligne** : les dernières vidéos ouvertes et toutes les fiches sont gardées sur l'appareil ; les modifications faites hors ligne sont envoyées au retour du réseau.
-- **Reprise de l'existant** : les fiches actuelles (notes, chapitres, grilles, révision) sont importées depuis l'export JSON ; les vidéos actuelles sont envoyées depuis le dossier OneDrive.
+Choix du 2026-12-15 : **OneDrive** pour la version 1 (pour moi seul). C'est le plus sûr : les vidéos y sont déjà, aucune copie chez un nouveau fournisseur, pas de serveur ni de clé secrète à gérer.
+
+- **Connexion** : mon compte Microsoft (validation en deux étapes conseillée), via Microsoft Graph et une inscription d'appli gratuite (Microsoft Entra, comptes personnels). Connexion OAuth sans secret (PKCE) : rien de confidentiel dans le dépôt public.
+- **Vidéos** : lues directement dans mon dossier OneDrive de vidéos de danse (droit de lecture seulement sur les fichiers). Lecture par les liens de téléchargement temporaires fournis par Graph.
+- **Fiches** (cours, moments, passes, enchaînements, notes) : un fichier JSON dans le dossier réservé à l'appli sur OneDrive (`Applications/Révisions danse`), fusionné fiche par fiche (la plus récente l'emporte), comme l'export actuel.
+- **Hors ligne** : toutes les fiches et les dernières vidéos ouvertes restent sur l'appareil (IndexedDB) ; les modifications faites hors ligne sont envoyées au retour du réseau.
+- **Reprise de l'existant** : les fiches actuelles partent dans le fichier OneDrive au premier envoi ; les vidéos sont reconnues par leur nom et leur taille (déjà le cas aujourd'hui).
+- **Plus tard, pour le partage** : passer à un stockage pensé pour plusieurs comptes (Cloudflare R2 + Supabase, ou équivalent). L'appli ne passe que par une couche de stockage, qu'on changera à ce moment-là.
 
 ## 7. Étapes
 
-1. **Fondations** : découper `app.js` en modules ; nouveau modèle de données (danse, cours, moment, passe, enchaînement) en local ; sélecteur de danse.
-2. **En ligne, pour moi seul** : mon compte Supabase, stockage R2, envoi des vidéos, synchronisation des fiches entre téléphone et PC ; reprise des données actuelles.
-3. **Multi-angle** : regroupement en moments, alignement automatique par la musique, changement d'angle dans le lecteur.
+1. **Fondations** : découper `app.js` en modules ; nouveau modèle de données (danse, cours, moment, passe, enchaînement) en local ; sélecteur de danse. *Fait le 2026-12-15 (branche `feat/fondations`).*
+2. **OneDrive, pour moi seul** : connexion Microsoft, lecture des vidéos dans OneDrive, fiches synchronisées entre téléphone et PC, cache hors ligne ; reprise des données actuelles.
+3. **Multi-angle** : regroupement en moments, alignement automatique par la musique, changement d'angle dans le lecteur. *Fait le 2026-12-15 (branche `feat/multi-angle`), avant l'étape 2.*
 4. **Catalogue** : création de passes depuis le lecteur, fiches, recherche, enchaînements.
 5. **Grilles par danse et annotations** sur les temps, par rôle.
 6. **Révision par passe** et mode entraînement.
@@ -97,5 +100,6 @@ La détection du tempo actuelle (`tempo.js`) sert de base ; le « 1 » se pose �
 ## 8. Questions ouvertes
 
 - Vocabulaire des passes et des étiquettes : à fixer ensemble (noms utilisés en cours).
-- Vidéos stockées en ligne, même en privé : demander l'accord du prof et des élèves filmés, au moins avant le partage.
+- Avant tout partage : demander l'accord du prof et des élèves filmés.
+- Étape 2 : je crée l'inscription d'appli chez Microsoft (Claude donne la marche à suivre) ; le dossier de vidéos à lire.
 - Pour le partage (plus tard) : qui sont les autres utilisateurs, combien, et qui remplit le catalogue.

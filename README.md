@@ -5,6 +5,7 @@ Appli web personnelle pour réviser ses cours de danse en vidéo, sur téléphon
 - **Trois danses** : sélecteur Bachata / Salsa / Kizomba en haut de la bibliothèque, retenu d'une visite à l'autre. La danse vient du nom du fichier (sinon, la danse affichée à l'import) et se change dans la fiche de la vidéo.
 - **Bibliothèque par cours** : les vidéos d'une même danse, d'une même date et d'un même niveau forment un cours (« Mar. 1 déc. · Avancé · 3 vidéos »). Cours classés par mois, onglets par niveau (Tous, Inter, Avancé, À préciser), recherche (cours, chapitres, notes, étiquettes), carte « À réviser aujourd'hui ».
 - **Lecteur** : la vidéo et ses commandes restent en haut quand on fait défiler. Un appui sur la vidéo = lecture / pause, double appui à gauche / à droite = −5 s / +5 s. Une barre : lecture, vitesse (1× → 0,75× → 0,5×), miroir, boucle du chapitre en cours. Les vidéos du cours sont accessibles d'un geste (Vidéo 1, Vidéo 2…). Écran maintenu allumé.
+- **Plusieurs angles** : quand plusieurs téléphones filment la même démo, l'appli le reconnaît à la musique (vidéos d'un même cours) et relie les vidéos en un seul « moment ». La barre 🎥 sous la vidéo passe d'un angle à l'autre au même instant, en gardant la vitesse, la lecture et la boucle. La grille des comptes est commune aux angles. Onglet « Angles » : relier ou délier à la main, régler le décalage (±0,1 s), chercher à nouveau.
 - **Miroir retenu pour chaque vidéo** : par défaut activé pour les vidéos en portrait (démo filmée de face), désactivé en paysage (souvent filmée de dos).
 - **Chapitres automatiques** : à la première ouverture, l'appli repère les coupures de montage (image) et les reprises après une pause de musique (son), et découpe la vidéo en « Partie 1 », « Partie 2 »… À renommer d'un appui ; chaque chapitre se boucle. On peut en ajouter, en supprimer, relancer la détection.
 - **Comptes de 8** : le tempo est détecté dans le son. On pose le « 1 » quand le prof dit « un » (ou on tape chaque temps) : la vidéo est découpée en blocs de 8 temps, le compte s'affiche sur la vidéo, on navigue ou boucle de 8 en 8. « Ajuster la grille » : tempo, temps qui tombent trop tôt / trop tard, changements de tempo.
@@ -32,7 +33,8 @@ Raccourcis clavier dans le lecteur : espace, ← → (±1 s, Maj ±5 s), ↑ ↓
 - `model.js` : cours, vidéos, moments, passes, enchaînements ; reprise des anciennes données ; export et fusion.
 - `library.js`, `importer.js`, `folder.js`, `data.js` : bibliothèque, import des vidéos, dossier synchronisé, menu ⋯.
 - `player.js`, `pstate.js`, `marks.js`, `counts.js`, `review.js`, `edit.js` : lecteur, chapitres et analyse, comptes de 8, révision, fiche.
-- `tempo.js` : détection du tempo et de la grille des temps, volume sonore.
+- `angles.js`, `sync.js` : plusieurs angles d'une même démo ; alignement de deux vidéos par le son (seuils réglés sur de vraies vidéos de cours).
+- `tempo.js` : détection du tempo et de la grille des temps, volume sonore, enveloppe d'attaque du son.
 - `chapters.js` : chapitres automatiques (coupures de montage, pauses de musique).
 - `sw.js`, `manifest.webmanifest`, `icon-*.png` : appli installable et hors ligne. Changer `CACHE` dans `sw.js` à chaque mise en ligne.
 - `tools/serve.js` : serveur local ; `tools/icons.js` : génère les icônes.

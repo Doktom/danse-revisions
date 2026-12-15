@@ -2,11 +2,14 @@
 // Une « section » commence à un « 1 » posé par l'utilisateur, avec son tempo ; elle dure jusqu'à la section suivante.
 
 import { video, ps, loop, running, save } from "./pstate.js";
+import { shareCountsFrom } from "./model.js";
 import { setLoop, renderTicks, renderLoopBand } from "./player.js";
 import { $, $$, fmtTime } from "./util.js";
 
 const LATENCY = 0.12; // temps de réaction moyen quand on appuie en rythme (en secondes réelles)
 const beatLen = (a) => 60 / a.bpm;
+// La grille est commune aux angles d'une même démo : chaque modification est recopiée sur les autres angles.
+const saveGrid = async () => { await save(); await shareCountsFrom(ps.current); };
 const anchors = () => (ps.current?.counts?.anchors || []).slice().sort((x, y) => x.t - y.t);
 
 export function blocks() {
@@ -37,7 +40,7 @@ async function placeOne(t, bpm) {
   t = Math.max(0, Math.round(t * 1000) / 1000);
   const near = c.anchors.find((a) => Math.abs(a.t - t) < 4 * beatLen(a));
   if (near) Object.assign(near, { t, bpm }); else c.anchors.push({ t, bpm });
-  await save();
+  await saveGrid();
   renderCounts();
 }
 
@@ -71,13 +74,13 @@ $$("[data-bpm]").forEach((b) => b.addEventListener("click", async () => {
   const a = anchorAt(video.currentTime);
   if (!a) return;
   a.bpm = Math.round((a.bpm + +b.dataset.bpm) * 10) / 10;
-  await save(); renderCounts();
+  await saveGrid(); renderCounts();
 }));
 $$("[data-nudge]").forEach((b) => b.addEventListener("click", async () => {
   const a = anchorAt(video.currentTime);
   if (!a) return;
   a.t = Math.max(0, Math.round((a.t + +b.dataset.nudge) * 1000) / 1000);
-  await save(); renderCounts();
+  await saveGrid(); renderCounts();
 }));
 
 export function jumpBlock(dir) {
@@ -107,7 +110,7 @@ $("#sections").addEventListener("click", async (e) => {
   if (!b) return;
   const list = anchors(), a = list[+(b.dataset.go ?? b.dataset.del)];
   if (b.dataset.go) video.currentTime = a.t;
-  if (b.dataset.del) { ps.current.counts.anchors.splice(ps.current.counts.anchors.indexOf(a), 1); await save(); renderCounts(); }
+  if (b.dataset.del) { ps.current.counts.anchors.splice(ps.current.counts.anchors.indexOf(a), 1); await saveGrid(); renderCounts(); }
 });
 
 export function renderCounts() {
