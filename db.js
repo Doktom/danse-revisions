@@ -65,7 +65,8 @@ export const setSetting = (key, value) => run("settings", "readwrite", (s) => s.
 const STYLE_RE = "Bachata|Kizomba|Salsa";
 const LEVEL_RE = "Débutant|Inter|Intermédiaire|Avancé|Stage";
 export function parseFileName(name) {
-  const base = name.normalize("NFC").replace(/\.[^.]+$/, "").replace(/\s*\[\d+\]\s*$/, "").trim();
+  // « (1) » ajouté par le téléphone quand un fichier du même nom existe déjà au téléchargement : ignoré.
+  const base = name.normalize("NFC").replace(/\.[^.]+$/, "").replace(/\s*\(\d+\)\s*$/, "").replace(/\s*\[\d+\]\s*$/, "").replace(/\s*\(\d+\)\s*$/, "").trim();
   const m = base.match(new RegExp(`^(\\d{4}-\\d{2}-\\d{2})(?:\\s+(${STYLE_RE}))?(?:\\s+(${LEVEL_RE}))?(?:\\s*-\\s*vidéo\\s*(\\d+))?\\s*$`, "i"));
   if (!m) return { title: base || name, dance: danceId(base.match(new RegExp(STYLE_RE, "i"))?.[0]), date: "", level: "", part: 0 };
   const cap = (s) => s && s[0].toUpperCase() + s.slice(1).toLowerCase();

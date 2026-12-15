@@ -1,7 +1,7 @@
 // Modèle de données : cours, vidéos, moments, passes, enchaînements.
 // Tout est gardé en mémoire dans `state` et écrit dans IndexedDB à chaque modification.
 
-import { STORES, getAll, getOne, putOne, delOne, delBlob, getSetting, setSetting } from "./db.js";
+import { STORES, getAll, getOne, putOne, delOne, delBlob, getSetting, setSetting, parseFileName } from "./db.js";
 import { DEFAULT_DANCE, NO_LEVEL, STATUS_ORDER, danceId, fmtDay, today, uid, now } from "./util.js";
 
 export const state = { videos: [], courses: [], moments: [], passes: [], sequences: [], excluded: [], dance: DEFAULT_DANCE };
@@ -355,15 +355,35 @@ export function exportPayload() {
 }
 
 // Fusion : pour chaque fiche, la plus récemment modifiée l'emporte. Accepte aussi les anciens exports (version 1 : vidéos seules).
+// Une même vidéo peut porter un autre nom sur un autre appareil (téléchargée depuis OneDrive, renommée…) :
+// elle est alors reconnue à sa taille exacte, et ses fiches importées sont rattachées à la vidéo de cet appareil.
+// Une fiche de vidéo encore vierge ici (juste importée, sans notes ni réglages) cède toujours la place à celle importée.
+const sizeOf = (id) => String(id).split("-")[0];
+const autoTitle = (v) => !v.title || [parseFileName(v.fileName).title, v.fileName.normalize("NFC").replace(/\.[^.]+$/, "").trim()].includes(v.title.normalize("NFC"));
+const isBlank = (v) => autoTitle(v) && !v.notes && !v.tags?.length && !v.marks?.length && !v.counts?.anchors?.length && v.mirror == null;
+
 export async function mergeData(data) {
   if (data?.app !== "danse-revisions" || !Array.isArray(data.videos)) throw new Error("format");
-  const sets = { meta: data.videos, courses: data.courses, moments: data.moments, passes: data.passes, sequences: data.sequences };
+  await load();
+  const ids = new Map(); // identifiant importé → identifiant ici
+  for (const r of data.videos) {
+    if (!r?.id || state.videos.some((v) => v.id === r.id)) continue;
+    const same = state.videos.filter((v) => sizeOf(v.id) === sizeOf(r.id) && !data.videos.some((x) => x.id === v.id));
+    if (same.length === 1) ids.set(r.id, same[0].id);
+  }
+  const id = (x) => ids.get(x) || x;
+  const videos = data.videos.map((r) => r?.id && ids.has(r.id) ? { ...r, id: id(r.id), fileName: state.videos.find((v) => v.id === id(r.id)).fileName } : r)
+    .map((r) => r && { ...r, syncTried: r.syncTried?.map(id) });
+  const moments = (data.moments || []).map((m) => m && { ...m, angles: (m.angles || []).map((a) => ({ ...a, videoId: id(a.videoId) })) });
+  const passes = (data.passes || []).map((p) => p && { ...p, clips: (p.clips || []).map((c) => ({ ...c, videoId: id(c.videoId) })) });
+  const sets = { meta: videos, courses: data.courses, moments, passes, sequences: data.sequences };
   let updated = 0;
   for (const [store, list] of Object.entries(sets)) {
     for (const r of Array.isArray(list) ? list : []) {
       if (!r?.id) continue;
       const existing = await getOne(store, r.id);
-      if (existing && (existing.updatedAt || "") >= (r.updatedAt || "")) continue;
+      const blank = store === "meta" && existing && isBlank(existing);
+      if (existing && !blank && (existing.updatedAt || "") >= (r.updatedAt || "")) continue;
       const rec = store !== "meta" ? r : {
         ...r,
         courseId: r.courseId || existing?.courseId || "",
@@ -376,10 +396,14 @@ export async function mergeData(data) {
     }
   }
   await load();
+  // Les cours et démos créés ici à l'import des vidéos, désormais vides, disparaissent.
+  for (const c of state.courses.filter((c) => !state.videos.some((v) => v.courseId === c.id))) await removeRecord("courses", c.id);
+  for (const m of state.moments.filter((m) => !state.videos.some((v) => v.momentId === m.id))) await removeRecord("moments", m.id);
   // Vidéos écartées sur un autre appareil : la décision la plus récente l'emporte, et elles sont retirées ici aussi.
   if (Array.isArray(data.excluded) && data.excluded.length) {
     let changed = false;
-    for (const e of data.excluded) {
+    for (const e0 of data.excluded) {
+      const e = e0?.id ? { ...e0, id: id(e0.id) } : e0;
       if (!e?.id) continue;
       const mine = state.excluded.find((x) => x.id === e.id);
       if (mine && (mine.at || "") >= (e.at || "")) continue;
