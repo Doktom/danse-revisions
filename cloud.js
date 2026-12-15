@@ -27,6 +27,8 @@ export function syncNow({ interactive = false } = {}) {
         if (!interactive) { renderStatus(); return; }
         await drive.signIn();
       }
+      lastError = "";
+      renderStatus();
       do {
         again = false;
         await pullPush();
