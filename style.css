@@ -84,6 +84,11 @@ input:focus, select:focus, textarea:focus, button:focus-visible { outline: 2px s
 .tabs [role="tab"] { flex: 1 0 auto; border: 0; background: transparent; color: var(--muted); border-radius: 9px; min-height: 38px; padding: 6px 12px; font-weight: 600; white-space: nowrap; }
 .tabs [role="tab"] small { font-weight: 400; opacity: .7; }
 .tabs [role="tab"][aria-selected="true"] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+/* Sélecteur de danse : au-dessus de tout, la danse choisie en couleur pleine */
+.dance-tabs { margin-bottom: 10px; }
+.dance-tabs [role="tab"] { font-size: 1rem; min-height: 42px; }
+.dance-tabs [role="tab"][aria-selected="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: none; }
+.panel.disabled { opacity: .5; pointer-events: none; }
 
 .due-card {
   display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%;

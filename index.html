@@ -39,6 +39,8 @@
     <p id="import-progress" class="banner" hidden></p>
     <button id="folder-reconnect" class="banner reconnect" hidden></button>
 
+    <div class="tabs dance-tabs" id="dance-tabs" role="tablist" aria-label="Danse"></div>
+
     <div class="filters">
       <div class="tabs" id="level-tabs" role="tablist" aria-label="Niveau"></div>
       <input id="search" type="search" placeholder="Chercher un cours, une passe, une note…" autocomplete="off">
@@ -53,6 +55,7 @@
       <p class="muted">Appuyez sur <b>+ Vidéos</b> et choisissez vos vidéos de cours (OneDrive, galerie ou fichiers).
         Elles sont copiées dans l'appli et restent disponibles hors ligne.</p>
     </div>
+    <p id="empty-dance" class="muted center empty" hidden></p>
     <p id="missing" class="muted small center" hidden></p>
   </section>
 
@@ -196,8 +199,8 @@
       <h3>Fiche de la vidéo</h3>
       <label>Titre <input name="title" placeholder="Automatique : date et niveau"></label>
       <div class="grid2">
-        <label>Style
-          <select name="style"></select>
+        <label>Danse
+          <select name="dance"></select>
         </label>
         <label>Niveau
           <select name="level"></select>

@@ -1,31 +1,32 @@
 # Reprise
 
-Branche : `main`
+Branche : `feat/fondations` (pas encore fusionnée dans `main`)
 
-## État (2026-12-09)
+## Cap
 
-- Refonte faite (lots 1, 2, 3 et 5), envoyée sur `main` et en ligne le 2026-12-09 :
-  - Bibliothèque regroupée par cours (date + niveau), par mois, onglets de niveau, carte « À réviser aujourd'hui ».
-  - Lecteur : vidéo et barre (lecture, vitesse, miroir, boucle) fixées en haut, double appui ±5 s, vidéos du cours d'un geste, onglets Chapitres / Comptes / Notes / Révision.
-  - Chapitres automatiques (`chapters.js`) : coupures de montage + reprises après une pause de musique.
-  - Niveau, état et révision espacée réglés pour tout le cours (onglet Révision) : c'est là qu'on règle les cours « À préciser ».
-  - Miroir retenu par vidéo (par défaut : portrait → miroir, paysage → normal). Vignettes prises au milieu de la vidéo (refaites à la première ouverture). Comptes : vocabulaire simplifié, réglage fin replié.
-  - Dossier synchronisé sur PC (Chrome / Edge) : menu ⋯ → choisir le dossier, puis « ⟳ Dossier ».
-  - Base IndexedDB passée en version 2 (nouveau magasin `settings`) ; les anciennes fiches sont reprises telles quelles.
-- Testé dans le navigateur intégré (taille mobile) avec 13 vraies vidéos : regroupement (9 cours), onglets, recherche, chapitre trouvé à 0:57 sur le 11 sept. vidéo 1, boucle du chapitre, double appui, vitesse, niveau du cours appliqué aux 2 vidéos, révision, comptes, notes.
-- Détection des coupures sur 9 vidéos : 11 sept. v1 → 0:57, 11 sept. v2 → 1:11, 22 sept. Inter → 0:59, les autres sans coupure. Les pauses de musique n'ont rien donné sur ces vidéos (la musique continue pendant les pauses) : à surveiller.
-- Non vérifié : « ⟳ Dossier » (pas de sélecteur de dossier dans le navigateur intégré) ; certaines vidéos (29 sept. v1 en 1080p) ne se décodent pas dans le navigateur intégré, l'appli continue sans chapitres ni tempo ; tout sur un vrai téléphone.
-- Dépôt public `Doktom/danse-revisions` (topic `perso`), en ligne sur GitHub Pages : https://doktom.github.io/danse-revisions/ (chaque envoi sur `main` met le site à jour ; changer `CACHE` dans `sw.js` pour forcer la mise à jour hors ligne, actuellement `v3`).
+Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements, multi-angle synchronisé par la musique, bachata / salsa / kizomba. Version 1 pour moi seul ; le partage avec d'autres élèves viendra plus tard. Les vidéos seront stockées en ligne, en privé (Supabase + Cloudflare R2, étape 2).
+
+## État (2026-12-15)
+
+- `main` en ligne (GitHub Pages) : sauvegarde fiable des notes, bibliothèque persistante (reconnexion du dossier au lancement, badge « Vidéo absente »).
+- **Étape 1 (Fondations) faite sur `feat/fondations`** :
+  - `app.js` découpé en modules (liste en tête de `app.js` et dans le README).
+  - Base IndexedDB en version 3 : nouveaux magasins `courses`, `moments`, `passes`, `sequences`. Les vidéos restent dans `meta`, avec `courseId` et `momentId`.
+  - Reprise automatique des anciennes données : les cours sont créés à partir de la danse, de la date et du niveau des vidéos (état : le moins avancé ; révision : la plus récente). Les anciens champs restent sur les vidéos, rien n'est effacé.
+  - Sélecteur de danse (Bachata / Salsa / Kizomba) en haut de la bibliothèque, retenu d'une visite à l'autre. La fiche d'une vidéo (✎) change sa danse, sa date ou son niveau, donc son cours.
+  - Export des notes en version 2 (toutes les fiches) ; les anciens exports (version 1) sont toujours acceptés.
+  - Cache du service worker : `v7` (liste des fichiers mise à jour).
+- Testé dans le navigateur intégré avec d'anciennes données fabriquées (base v2, 5 vidéos dont une vraie petite vidéo) : reprise en cours, sélecteur, lecteur, chapitres, notes écrites à la fermeture, révision, « 1 » des comptes, déplacement d'une vidéo entre danses, suppression, export / fusion v2 et v1.
+- Non vérifié : avec les vraies vidéos sur PC (Chrome) et sur téléphone ; « ⟳ Dossier » (pas de sélecteur de dossier dans le navigateur intégré). Le navigateur intégré refuse le service worker (erreur dans la console, déjà présente avant).
 
 ## Vidéos
 
-- Les vidéos de cours sont sur OneDrive, nommées « AAAA-MM-JJ Style [Niveau] [- vidéo n] [id].mp4 ». Elles ne vont jamais dans le dépôt ni en ligne.
+- Les vidéos de cours sont sur OneDrive, nommées « AAAA-MM-JJ Danse [Niveau] [- vidéo n] [id].mp4 ». Elles ne vont jamais dans le dépôt.
 - Emplacement, origine et méthode pour récupérer les nouvelles : `NOTES-LOCALES.md` (sur le PC seulement, ignoré par Git).
-- 23 vidéos (12 cours, du 11 sept. au 8 déc.). 3 vidéos WhatsApp « Avancé » (1er et 8 déc.) renommées le 2026-12-08.
-- Les 12 vidéos Facebook sans niveau sont probablement l'autre cours de la soirée : à régler dans l'onglet Révision de chaque cours.
+- Avant de les stocker en ligne (étape 2) : demander l'accord du prof et des élèves filmés.
 
 ## Prochaine étape
 
-- Essayer sur le téléphone et sur PC (Chrome) : importer, vérifier les chapitres, « ⟳ Dossier ».
-- Préciser le niveau des cours « À préciser ».
-- Ensuite : mode entraînement (lot 4 : chapitre en boucle 0,5× → 0,75× → 1×), synchro des notes par OneDrive.
+1. Essayer `feat/fondations` avec les vraies vidéos (PC Chrome, puis téléphone), puis fusionner dans `main`.
+2. Étape 2 de `SPEC.md` : en ligne pour moi seul (compte Supabase, vidéos sur R2, synchro téléphone ↔ PC).
+3. Ensuite : multi-angle, catalogue de passes, grilles par danse.
