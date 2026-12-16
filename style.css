@@ -293,6 +293,8 @@ a.card:active { transform: scale(.99); }
   display: grid; place-items: center; font-size: .75rem; padding-left: 2px; background: rgba(0,0,0,.55); color: #fff;
 }
 .card.clip select { width: auto; padding: 4px 8px; min-height: 32px; margin-top: 2px; }
+.marks.seq-list li > .num { flex: 0 0 26px; }
+.seq-list .label-btn { flex: 1; min-width: 0; display: block; padding: 8px 4px; }
 .seq-list .num { min-width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: .85rem; }
 .seq-list .label-btn, #pass-list .label-btn, .panel a.label-btn { color: inherit; text-decoration: none; }
 #pass-list .label-btn { display: flex; flex-direction: column; }
