@@ -9,7 +9,7 @@
 // - importer.js  import des vidéos
 // - folder.js    dossier synchronisé et sauvegarde automatique des notes
 // - data.js      menu ⋯ (export / import des notes)
-// - player.js    lecteur (lecture, vitesse, miroir, boucles, défilement, raccourcis, notes)
+// - player.js    lecteur (lecture, vitesse, boucles, défilement, raccourcis, notes)
 // - pstate.js    état partagé du lecteur
 // - marks.js     chapitres et analyse automatique
 // - counts.js    comptes de 8
@@ -22,6 +22,7 @@
 // - gdrive.js    accès à Google Drive (connexion, fichier des fiches, envoi / téléchargement des vidéos)
 // - cloud.js     synchronisation PC ↔ téléphone par Google Drive
 // - config.js    réglages publics (ID client Google)
+// - ui.js        thème clair / sombre, menu ⋯
 
 import "./library.js";
 import "./importer.js";
@@ -33,6 +34,7 @@ import "./edit.js";
 import "./angles.js";
 import "./passes.js";
 import "./cloud.js";
+import "./ui.js";
 import { openSheet } from "./catalogue.js";
 import { setTab } from "./library.js";
 import { track } from "./pstate.js";

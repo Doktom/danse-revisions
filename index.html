@@ -3,25 +3,79 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#16121c">
+  <meta name="theme-color" content="#f6f4f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121016" media="(prefers-color-scheme: dark)">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Révisions">
   <title>Révisions danse</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
+  <!-- Thème choisi (auto / clair / sombre), appliqué avant l'affichage pour éviter un flash -->
+  <script>
+    (function () {
+      var t = localStorage.getItem("danse-revisions:theme") || "auto";
+      var dark = t === "dark" || (t === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      document.documentElement.dataset.themeChoice = t;
+    })();
+  </script>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!-- Icônes -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-auto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" class="fill"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" class="fill"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" class="fill"/></symbol>
+    <symbol id="i-loop" viewBox="0 0 24 24"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/></symbol>
+  </svg>
+
   <!-- Bibliothèque : un carte par cours (même date, même niveau) -->
   <section id="library" class="view">
-    <header class="top">
-      <h1>Révisions danse</h1>
-      <div class="top-actions">
-        <button id="btn-sync" title="Importer les nouvelles vidéos du dossier" hidden>⟳ Dossier</button>
-        <button id="btn-import" class="primary">+ Vidéos</button>
-        <button id="btn-menu" class="icon" aria-label="Menu">⋯</button>
+    <header class="appbar">
+      <div class="appbar-in">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span><h1>Révisions danse</h1></div>
+        <div class="tabs seg-tabs dance-tabs" id="dance-tabs" role="tablist" aria-label="Danse"></div>
+        <div class="top-actions">
+          <button id="btn-sync" class="ghost" title="Importer les nouvelles vidéos du dossier" hidden>⟳ Dossier</button>
+          <button id="btn-import" class="primary"><svg class="ic"><use href="#i-plus"/></svg><span>Vidéos</span></button>
+          <button class="icon theme-toggle" data-theme-toggle aria-label="Thème"><svg class="ic"><use href="#i-auto"/></svg></button>
+          <div class="menu-wrap">
+            <button id="btn-menu" class="icon" aria-label="Menu" aria-haspopup="true"><svg class="ic"><use href="#i-more"/></svg></button>
+            <div id="menu" class="menu" hidden>
+              <div id="cloud-menu" class="menu-section" hidden>
+                <p class="menu-title"><svg class="ic"><use href="#i-cloud"/></svg> Google Drive</p>
+                <p id="cloud-info" class="muted small"></p>
+                <button data-action="cloud-connect">Connecter Google Drive</button>
+                <button data-action="cloud-sync" hidden>Synchroniser maintenant</button>
+                <button data-action="cloud-download" hidden>Télécharger toutes les vidéos sur cet appareil</button>
+                <button data-action="cloud-disconnect" hidden>Déconnecter Google Drive</button>
+              </div>
+              <div class="menu-section">
+                <p class="menu-title">Vidéos</p>
+                <button data-action="pick-folder" hidden>Choisir le dossier de vidéos (synchronisation)</button>
+                <button data-action="import-files">Ajouter des vidéos depuis Fichiers / Drive</button>
+                <button data-action="import-folder">Importer un dossier de vidéos</button>
+              </div>
+              <div class="menu-section">
+                <p class="menu-title">Notes</p>
+                <button data-action="export">Exporter mes notes (.json)</button>
+                <button data-action="import-data">Importer des notes (.json)</button>
+              </div>
+              <p id="storage-info" class="muted small menu-foot"></p>
+            </div>
+          </div>
+        </div>
       </div>
     </header>
     <input id="file-input" type="file" accept="video/*" multiple hidden>
@@ -30,220 +84,223 @@
     <input id="data-input" type="file" accept="application/json,.json" hidden>
     <input id="folder-input" type="file" webkitdirectory multiple hidden>
 
-    <div id="menu" class="menu" hidden>
-      <div id="cloud-menu" class="cloud-menu" hidden>
-        <p class="small"><b>Google Drive</b> <span id="cloud-info" class="muted"></span></p>
-        <button data-action="cloud-connect">Connecter Google Drive</button>
-        <button data-action="cloud-sync" hidden>Synchroniser maintenant</button>
-        <button data-action="cloud-download" hidden>Télécharger toutes les vidéos sur cet appareil</button>
-        <button data-action="cloud-disconnect" hidden>Déconnecter Google Drive</button>
+    <div class="container">
+      <p id="import-progress" class="banner" hidden></p>
+      <button id="cloud-banner" class="banner reconnect" hidden></button>
+      <button id="folder-reconnect" class="banner reconnect" hidden></button>
+
+      <nav class="tabs line-tabs main-tabs" id="main-tabs" role="tablist" aria-label="Rubrique">
+        <button role="tab" data-go="">Cours</button>
+        <button role="tab" data-go="#/passes">Passes</button>
+        <button role="tab" data-go="#/enchainements">Enchaînements</button>
+      </nav>
+
+      <div class="filters">
+        <div class="tabs chip-tabs" id="level-tabs" role="tablist" aria-label="Niveau"></div>
+        <label class="search">
+          <svg class="ic"><use href="#i-search"/></svg>
+          <input id="search" type="search" placeholder="Chercher un cours, une passe, une note…" autocomplete="off">
+        </label>
       </div>
-      <button data-action="pick-folder" hidden>Choisir le dossier de vidéos (synchronisation)</button>
-      <button data-action="import-files">Ajouter des vidéos depuis Fichiers / OneDrive</button>
-      <button data-action="import-folder">Importer un dossier de vidéos</button>
-      <button data-action="export">Exporter mes notes (.json)</button>
-      <button data-action="import-data">Importer des notes (.json)</button>
-      <p id="storage-info" class="muted small"></p>
+
+      <button id="due-card" class="due-card" aria-pressed="false" hidden></button>
+      <div id="courses"></div>
+      <p id="no-result" class="muted center" hidden>Aucun cours ne correspond.</p>
+
+      <div id="empty" class="empty" hidden>
+        <p class="empty-title">Aucune vidéo pour l'instant</p>
+        <p class="muted">Appuyez sur <b>+ Vidéos</b> et choisissez vos vidéos de cours. Sur téléphone, pour les prendre dans Drive ou OneDrive :
+          menu <b>⋯</b> → <b>Ajouter des vidéos depuis Fichiers / Drive</b>.
+          Elles restent disponibles hors ligne.</p>
+      </div>
+      <p id="empty-dance" class="muted center empty" hidden></p>
+      <p id="missing" class="muted small center" hidden></p>
+
+      <!-- Catalogue : passes ou enchaînements de la danse choisie -->
+      <div id="catalogue" hidden></div>
     </div>
-
-    <p id="import-progress" class="banner" hidden></p>
-    <button id="cloud-banner" class="banner reconnect" hidden></button>
-    <button id="folder-reconnect" class="banner reconnect" hidden></button>
-
-    <div class="tabs dance-tabs" id="dance-tabs" role="tablist" aria-label="Danse"></div>
-    <nav class="tabs main-tabs" id="main-tabs" role="tablist" aria-label="Rubrique">
-      <button role="tab" data-go="">Cours</button>
-      <button role="tab" data-go="#/passes">Passes</button>
-      <button role="tab" data-go="#/enchainements">Enchaînements</button>
-    </nav>
-
-    <div class="filters">
-      <div class="tabs" id="level-tabs" role="tablist" aria-label="Niveau"></div>
-      <input id="search" type="search" placeholder="Chercher un cours, une passe, une note…" autocomplete="off">
-    </div>
-
-    <button id="due-card" class="due-card" aria-pressed="false" hidden></button>
-    <div id="courses"></div>
-    <p id="no-result" class="muted center" hidden>Aucun cours ne correspond.</p>
-
-    <div id="empty" class="empty" hidden>
-      <p>Aucune vidéo pour l'instant.</p>
-      <p class="muted">Appuyez sur <b>+ Vidéos</b> et choisissez vos vidéos de cours. Sur téléphone, pour les prendre dans OneDrive :
-        menu <b>⋯</b> → <b>Ajouter des vidéos depuis Fichiers / OneDrive</b>.
-        Elles sont copiées dans l'appli et restent disponibles hors ligne.</p>
-    </div>
-    <p id="empty-dance" class="muted center empty" hidden></p>
-    <p id="missing" class="muted small center" hidden></p>
-
-    <!-- Catalogue : passes ou enchaînements de la danse choisie -->
-    <div id="catalogue" hidden></div>
   </section>
 
   <!-- Fiche d'une passe ou d'un enchaînement -->
   <section id="sheet" class="view" hidden>
-    <header class="top">
-      <button id="sheet-back" class="icon" aria-label="Retour">‹</button>
-      <div class="titles">
-        <h2 id="sheet-title" class="ellipsis"></h2>
-        <span id="sheet-sub" class="muted small ellipsis"></span>
+    <header class="appbar">
+      <div class="appbar-in narrow">
+        <button id="sheet-back" class="icon" aria-label="Retour"><svg class="ic"><use href="#i-back"/></svg></button>
+        <div class="titles">
+          <h2 id="sheet-title" class="ellipsis"></h2>
+          <span id="sheet-sub" class="muted small ellipsis"></span>
+        </div>
+        <button class="icon theme-toggle" data-theme-toggle aria-label="Thème"><svg class="ic"><use href="#i-auto"/></svg></button>
       </div>
     </header>
-    <div id="sheet-body"></div>
+    <div class="container narrow" id="sheet-body"></div>
   </section>
 
   <!-- Lecteur : les vidéos d'un cours -->
   <section id="player" class="view" hidden>
-    <header class="top player-top">
-      <button id="btn-back" class="icon" aria-label="Retour">‹</button>
-      <div class="titles">
-        <h2 id="p-title" class="ellipsis"></h2>
-        <span id="p-sub" class="muted small ellipsis"></span>
+    <header class="appbar">
+      <div class="appbar-in">
+        <button id="btn-back" class="icon" aria-label="Retour"><svg class="ic"><use href="#i-back"/></svg></button>
+        <div class="titles">
+          <h2 id="p-title" class="ellipsis"></h2>
+          <span id="p-sub" class="muted small ellipsis"></span>
+        </div>
+        <button class="icon theme-toggle" data-theme-toggle aria-label="Thème"><svg class="ic"><use href="#i-auto"/></svg></button>
+        <button id="btn-edit" class="icon" aria-label="Fiche de la vidéo" title="Fiche de la vidéo"><svg class="ic"><use href="#i-edit"/></svg></button>
       </div>
-      <button id="btn-edit" class="icon" aria-label="Fiche de la vidéo">✎</button>
     </header>
 
-    <div class="sticky-player">
-      <div class="stage" id="stage">
-        <video id="video" playsinline webkit-playsinline preload="metadata"></video>
-        <div id="count-overlay" class="count-overlay" hidden>
-          <span id="count-num"></span>
-          <span id="count-dots" class="dots"></span>
-        </div>
-        <span id="chapter-chip" class="chapter-chip" hidden></span>
-        <span id="seek-flash" class="seek-flash"></span>
-        <span id="play-hint" class="play-hint">▶</span>
-      </div>
-
-      <div class="scrub">
-        <span id="t-cur" class="time-label">0:00</span>
-        <div class="scrub-track">
-          <div id="scrub-bands" class="scrub-bands"></div>
-          <div id="scrub-passes" class="scrub-passes"></div>
-          <div id="scrub-loop" class="scrub-loop" hidden></div>
-          <div id="scrub-ticks" class="scrub-ticks"></div>
-          <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position dans la vidéo">
-        </div>
-        <span id="t-dur" class="time-label">0:00</span>
-      </div>
-
-      <div class="bar">
-        <button id="btn-play" class="primary" aria-label="Lecture">▶</button>
-        <button id="btn-speed" title="Vitesse (0,5× / 0,75× / 1×)">1×</button>
-        <button id="btn-mirror" aria-pressed="false" title="Miroir">⇋ Miroir</button>
-        <button id="btn-loopbar" aria-pressed="false" title="Boucler le chapitre en cours">↻ Boucle</button>
-      </div>
-      <div id="angle-bar" class="chips angle-bar" hidden></div>
-      <div id="playlist-bar" class="playlist-bar" hidden></div>
-    </div>
-
-    <div id="siblings" class="siblings" hidden></div>
-
-    <nav class="tabs ptabs" role="tablist">
-      <button role="tab" data-tab="chapters" aria-selected="true">Chapitres</button>
-      <button role="tab" data-tab="counts" aria-selected="false">Comptes</button>
-      <button role="tab" data-tab="passes" aria-selected="false">Passes</button>
-      <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
-      <button role="tab" data-tab="angles" aria-selected="false" hidden>Angles</button>
-      <button role="tab" data-tab="review" aria-selected="false">Révision</button>
-    </nav>
-
-    <!-- Passes de ce cours -->
-    <div class="panel" data-panel="passes" hidden>
-      <ul id="pass-list" class="marks"></ul>
-      <p id="passes-info" class="muted small"></p>
-      <div class="row">
-        <button id="btn-new-pass" class="primary">+ Passe ici</button>
-        <button id="btn-course-seq" hidden>Enchaînement du cours</button>
-      </div>
-    </div>
-
-    <!-- Angles : autres vidéos de la même démo, filmées en même temps -->
-    <div class="panel" data-panel="angles" hidden>
-      <p id="angles-info" class="muted small"></p>
-      <ul id="angle-list" class="marks angle-list"></ul>
-      <div class="row">
-        <button id="btn-find-angles">Chercher à nouveau</button>
-      </div>
-    </div>
-
-    <!-- Chapitres -->
-    <div class="panel" data-panel="chapters">
-      <ul id="marks" class="marks"></ul>
-      <p id="marks-info" class="muted small"></p>
-      <div class="row">
-        <button id="btn-mark" class="primary">+ Chapitre ici</button>
-        <button id="btn-redetect" title="Relancer la détection automatique">Détecter</button>
-      </div>
-      <details class="more">
-        <summary>Boucle libre (A → B)</summary>
-        <div class="row">
-          <button id="btn-a">A</button>
-          <button id="btn-b">B</button>
-          <button id="btn-loop" aria-pressed="false">Boucler A → B</button>
-        </div>
-      </details>
-    </div>
-
-    <!-- Comptes de 8 -->
-    <div class="panel" data-panel="counts" hidden>
-      <div class="row">
-        <button id="btn-one" class="primary">Le « 1 » est ici</button>
-        <button id="btn-tap">Taper les temps</button>
-      </div>
-      <p id="counts-help" class="muted small"></p>
-      <div id="counts-tools" hidden>
-        <div class="row">
-          <button id="btn-prev8">◀ 8 temps</button>
-          <button id="btn-loop8" aria-pressed="false" title="Boucler ces 8 temps">↻ 8 temps</button>
-          <button id="btn-next8">8 temps ▶</button>
-        </div>
-        <div id="blocks" class="chips blocks"></div>
-        <details class="more">
-          <summary>Ajuster la grille <span id="bpm-info" class="muted small"></span></summary>
-          <div class="row tune">
-            <span class="label">Tempo</span>
-            <button data-bpm="-1" class="mini" title="Plus lent">−</button>
-            <span id="bpm-val" class="value"></span>
-            <button data-bpm="1" class="mini" title="Plus rapide">+</button>
+    <div class="container player-layout">
+      <div class="player-main">
+        <div class="sticky-player">
+          <div class="stage" id="stage">
+            <video id="video" playsinline webkit-playsinline preload="metadata"></video>
+            <div id="count-overlay" class="count-overlay" hidden>
+              <span id="count-num"></span>
+              <span id="count-dots" class="dots"></span>
+            </div>
+            <span id="chapter-chip" class="chapter-chip" hidden></span>
+            <span id="seek-flash" class="seek-flash"></span>
+            <span id="play-hint" class="play-hint"><svg class="ic"><use href="#i-play"/></svg></span>
           </div>
-          <div class="row tune">
-            <span class="label">Les temps tombent</span>
-            <button data-nudge="-0.04" class="mini" title="Décaler la grille plus tôt">trop tard</button>
-            <button data-nudge="0.04" class="mini" title="Décaler la grille plus tard">trop tôt</button>
+
+          <div class="controls">
+            <div class="scrub">
+              <span id="t-cur" class="time-label">0:00</span>
+              <div class="scrub-track">
+                <div id="scrub-bands" class="scrub-bands"></div>
+                <div id="scrub-passes" class="scrub-passes"></div>
+                <div id="scrub-loop" class="scrub-loop" hidden></div>
+                <div id="scrub-ticks" class="scrub-ticks"></div>
+                <input id="scrub" type="range" min="0" max="1" step="0.01" value="0" aria-label="Position dans la vidéo">
+              </div>
+              <span id="t-dur" class="time-label">0:00</span>
+            </div>
+
+            <div class="bar">
+              <button id="btn-play" class="play-btn" aria-label="Lecture"><svg class="ic"><use href="#i-play"/></svg></button>
+              <button id="btn-speed" class="pill" title="Vitesse (0,5× / 0,75× / 1×) — touche V">1×</button>
+              <button id="btn-loopbar" class="pill" aria-pressed="false" title="Boucler le chapitre en cours — touche L"><svg class="ic"><use href="#i-loop"/></svg><span>Boucle</span></button>
+              <span class="spacer"></span>
+              <span class="kbd-hint muted small">Espace · ← → · ↑ ↓</span>
+            </div>
+            <div id="angle-bar" class="chips angle-bar" hidden></div>
+            <div id="playlist-bar" class="playlist-bar" hidden></div>
           </div>
-          <ul id="sections" class="marks"></ul>
-        </details>
+        </div>
+
+        <div id="siblings" class="siblings" hidden></div>
       </div>
-    </div>
 
-    <!-- Notes -->
-    <div class="panel" data-panel="notes" hidden>
-      <textarea id="notes" rows="6" placeholder="Comptes, guidage, points à travailler…"></textarea>
-      <p class="muted small">Notes de cette vidéo, enregistrées automatiquement.</p>
-    </div>
+      <div class="player-side">
+        <nav class="tabs line-tabs ptabs" role="tablist">
+          <button role="tab" data-tab="chapters" aria-selected="true">Chapitres</button>
+          <button role="tab" data-tab="counts" aria-selected="false">Comptes</button>
+          <button role="tab" data-tab="passes" aria-selected="false">Passes</button>
+          <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
+          <button role="tab" data-tab="angles" aria-selected="false" hidden>Angles</button>
+          <button role="tab" data-tab="review" aria-selected="false">Révision</button>
+        </nav>
 
-    <!-- Révision du cours -->
-    <div class="panel" data-panel="review" hidden>
-      <label class="field">Niveau du cours
-        <select id="course-level"></select>
-      </label>
-      <div class="field">
-        <span>Où j'en suis</span>
-        <div class="seg" id="status">
-          <button data-status="a-travailler">À travailler</button>
-          <button data-status="en-cours">En cours</button>
-          <button data-status="acquise">Acquise</button>
+        <!-- Passes de ce cours -->
+        <div class="panel" data-panel="passes" hidden>
+          <ul id="pass-list" class="marks"></ul>
+          <p id="passes-info" class="muted small"></p>
+          <div class="row">
+            <button id="btn-new-pass" class="primary">+ Passe ici</button>
+            <button id="btn-course-seq" hidden>Enchaînement du cours</button>
+          </div>
+        </div>
+
+        <!-- Angles : autres vidéos de la même démo, filmées en même temps -->
+        <div class="panel" data-panel="angles" hidden>
+          <p id="angles-info" class="muted small"></p>
+          <ul id="angle-list" class="marks angle-list"></ul>
+          <div class="row">
+            <button id="btn-find-angles">Chercher à nouveau</button>
+          </div>
+        </div>
+
+        <!-- Chapitres -->
+        <div class="panel" data-panel="chapters">
+          <ul id="marks" class="marks"></ul>
+          <p id="marks-info" class="muted small"></p>
+          <div class="row">
+            <button id="btn-mark" class="primary">+ Chapitre ici</button>
+            <button id="btn-redetect" title="Relancer la détection automatique">Détecter</button>
+          </div>
+          <details class="more">
+            <summary>Boucle libre (A → B)</summary>
+            <div class="row">
+              <button id="btn-a">A</button>
+              <button id="btn-b">B</button>
+              <button id="btn-loop" aria-pressed="false">Boucler A → B</button>
+            </div>
+          </details>
+        </div>
+
+        <!-- Comptes de 8 -->
+        <div class="panel" data-panel="counts" hidden>
+          <div class="row">
+            <button id="btn-one" class="primary">Le « 1 » est ici</button>
+            <button id="btn-tap">Taper les temps</button>
+          </div>
+          <p id="counts-help" class="muted small"></p>
+          <div id="counts-tools" hidden>
+            <div class="row">
+              <button id="btn-prev8">◀ 8 temps</button>
+              <button id="btn-loop8" aria-pressed="false" title="Boucler ces 8 temps">↻ 8 temps</button>
+              <button id="btn-next8">8 temps ▶</button>
+            </div>
+            <div id="blocks" class="chips blocks"></div>
+            <details class="more">
+              <summary>Ajuster la grille <span id="bpm-info" class="muted small"></span></summary>
+              <div class="row tune">
+                <span class="label">Tempo</span>
+                <button data-bpm="-1" class="mini" title="Plus lent">−</button>
+                <span id="bpm-val" class="value"></span>
+                <button data-bpm="1" class="mini" title="Plus rapide">+</button>
+              </div>
+              <div class="row tune">
+                <span class="label">Les temps tombent</span>
+                <button data-nudge="-0.04" class="mini" title="Décaler la grille plus tôt">trop tard</button>
+                <button data-nudge="0.04" class="mini" title="Décaler la grille plus tard">trop tôt</button>
+              </div>
+              <ul id="sections" class="marks"></ul>
+            </details>
+          </div>
+        </div>
+
+        <!-- Notes -->
+        <div class="panel" data-panel="notes" hidden>
+          <textarea id="notes" rows="8" placeholder="Comptes, guidage, points à travailler…"></textarea>
+          <p class="muted small">Notes de cette vidéo, enregistrées automatiquement.</p>
+        </div>
+
+        <!-- Révision du cours -->
+        <div class="panel" data-panel="review" hidden>
+          <label class="field">Niveau du cours
+            <select id="course-level"></select>
+          </label>
+          <div class="field">
+            <span>Où j'en suis</span>
+            <div class="seg" id="status">
+              <button data-status="a-travailler">À travailler</button>
+              <button data-status="en-cours">En cours</button>
+              <button data-status="acquise">Acquise</button>
+            </div>
+          </div>
+          <div class="field">
+            <span>J'ai révisé ce cours, c'était…</span>
+            <div class="seg">
+              <button data-review="hard">Difficile</button>
+              <button data-review="ok">Ça va</button>
+              <button data-review="easy">Facile</button>
+            </div>
+          </div>
+          <p class="muted small" id="review-info"></p>
         </div>
       </div>
-      <div class="field">
-        <span>J'ai révisé ce cours, c'était…</span>
-        <div class="seg">
-          <button data-review="hard">Difficile</button>
-          <button data-review="ok">Ça va</button>
-          <button data-review="easy">Facile</button>
-        </div>
-      </div>
-      <p class="muted small" id="review-info"></p>
     </div>
   </section>
 

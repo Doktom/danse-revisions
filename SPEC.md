@@ -34,7 +34,7 @@ Appli sur mesure pour réviser ses cours de danse en vidéo et tenir un **catalo
 
 ### Lecteur de moment
 - Vidéo en haut, fixée. Choix de l'**angle** d'un geste (vignettes des autres vidéos du moment). Le changement garde l'instant.
-- Commandes : lecture, vitesse (1× → 0,75× → 0,5×), miroir (retenu par vidéo), ±5 s par double appui.
+- Commandes : lecture, vitesse (1× → 0,75× → 0,5×), ±5 s par double appui. (Miroir retiré le 2026-12-16.)
 - **Grille de 8** : compte affiché sur la vidéo, phrase précédente / suivante, boucle d'une ou plusieurs phrases.
 - **Annotations** sur les temps, filtrées par rôle.
 - **Créer une passe** : sélectionner des phrases, nommer, étiqueter.

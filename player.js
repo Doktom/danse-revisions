@@ -1,4 +1,4 @@
-// Lecteur : ouverture d'une vidéo, lecture, vitesse, miroir, boucles, barre de défilement, raccourcis.
+// Lecteur : ouverture d'une vidéo, lecture, vitesse, boucles, barre de défilement, raccourcis.
 
 import { getBlob } from "./db.js";
 import { videoBlob } from "./cloud.js";
@@ -51,7 +51,6 @@ export async function openPlayer(id, params = {}) {
   v.chapters ||= { done: false };
   v.marks ||= [];
   v.tags ||= [];
-  applyMirror();
   renderHeader(); renderSiblings();
   $("#notes").value = v.notes || "";
   renderLoop(); renderMarks(); renderCourse(); renderCounts(); renderAngles(); renderPasses(); renderPlaylist();
@@ -167,8 +166,9 @@ function flash(text, side) {
   clearTimeout(flash.t);
   flash.t = setTimeout(() => (el.className = "seek-flash"), 500);
 }
-video.addEventListener("play", () => { $("#btn-play").textContent = "❚❚"; $("#btn-play").ariaLabel = "Pause"; $("#play-hint").hidden = true; keepAwake(true); });
-video.addEventListener("pause", () => { $("#btn-play").textContent = "▶"; $("#btn-play").ariaLabel = "Lecture"; $("#play-hint").hidden = false; keepAwake(false); });
+const playIcon = (name) => `<svg class="ic"><use href="#i-${name}"/></svg>`;
+video.addEventListener("play", () => { $("#btn-play").innerHTML = playIcon("pause"); $("#btn-play").ariaLabel = "Pause"; $("#play-hint").hidden = true; keepAwake(true); });
+video.addEventListener("pause", () => { $("#btn-play").innerHTML = playIcon("play"); $("#btn-play").ariaLabel = "Lecture"; $("#play-hint").hidden = false; keepAwake(false); });
 video.addEventListener("loadeddata", async () => {
   const v = ps.current;
   if (v && !v.thumb) { v.thumb = frame(video); if (!v.duration && isFinite(video.duration)) v.duration = video.duration; await save(v); }
@@ -186,17 +186,7 @@ $("#btn-speed").addEventListener("click", () => {
   toast(`Vitesse ${String(r).replace(".", ",")}×`);
 });
 
-// Miroir retenu pour chaque vidéo. Par défaut : vidéo en portrait (démo filmée de face) → miroir ; en paysage (souvent filmée de dos) → normal.
-function applyMirror() {
-  const on = ps.current.mirror ?? (video.videoWidth ? video.videoHeight > video.videoWidth : false);
-  video.classList.toggle("mirror", on);
-  $("#btn-mirror").setAttribute("aria-pressed", on);
-}
-$("#btn-mirror").addEventListener("click", async () => {
-  ps.current.mirror = !video.classList.contains("mirror");
-  applyMirror();
-  await save();
-});
+
 
 // ---------- Boucles ----------
 // Boucle A-B (onglet Chapitres), boucle du chapitre en cours (barre du lecteur), boucle de 8 temps (onglet Comptes).
@@ -266,7 +256,6 @@ video.addEventListener("loadedmetadata", () => {
   $("#t-dur").textContent = fmtTime(video.duration);
   const v = ps.current;
   if (v) {
-    applyMirror();
     if ((!v.duration || !isFinite(v.duration)) && isFinite(video.duration) && video.duration) { v.duration = video.duration; save(v); renderHeader(); }
   }
   renderTicks(); renderCounts();
@@ -330,7 +319,7 @@ document.addEventListener("keydown", (e) => {
   if ($("#player").hidden || e.target.closest("input, textarea, select, dialog")) return;
   const keys = {
     " ": togglePlay, ArrowLeft: () => seek(e.shiftKey ? -5 : -1), ArrowRight: () => seek(e.shiftKey ? 5 : 1),
-    m: () => $("#btn-mirror").click(), u: () => $("#btn-one").click(), t: () => $("#btn-tap").click(), v: () => $("#btn-speed").click(),
+    u: () => $("#btn-one").click(), t: () => $("#btn-tap").click(), v: () => $("#btn-speed").click(),
     ArrowUp: () => jumpBlock(1), ArrowDown: () => jumpBlock(-1), a: () => $("#btn-a").click(), b: () => $("#btn-b").click(),
     l: () => $("#btn-loopbar").click(), c: () => $("#btn-mark").click(), p: () => $("#btn-new-pass").click(),
   };

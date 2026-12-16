@@ -1,5 +1,5 @@
 // Stockage local (IndexedDB).
-// - "meta"      : les vidéos (fiche de chaque fichier : notes, chapitres, comptes, miroir…)
+// - "meta"      : les vidéos (fiche de chaque fichier : notes, chapitres, comptes…)
 // - "blobs"     : les fichiers vidéo eux-mêmes
 // - "settings"  : réglages (dossier synchronisé, danse choisie…)
 // - "courses"   : les cours (danse, date, niveau, état, révision)
@@ -88,7 +88,6 @@ export function newVideo(file) {
     part: parsed.part || 0,
     counts: { bpm: 0, offset: 0, confidence: 0, anchors: [] },
     chapters: { done: false },  // détection automatique faite une seule fois
-    mirror: null,               // null : choisi selon la vidéo (portrait filmée de face → miroir)
     tags: [],
     notes: "",
     marks: [],                  // chapitres : { t, label, auto? }
