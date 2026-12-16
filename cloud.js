@@ -52,17 +52,20 @@ export function syncNow({ interactive = false } = {}) {
 
 // Relit les fiches de Drive, les fusionne ici, puis renvoie l'ensemble.
 async function pullPush() {
-  const remote = await drive.readData();
-  if (remote) {
-    quiet++;
-    try {
-      const updated = await mergeData(remote);
-      if (updated) { await refresh(); window.dispatchEvent(new CustomEvent("cloud-updated")); }
-    } finally { quiet--; }
-  }
   const folderId = await drive.ensureFolder(state.cloud.folderId);
   if (folderId !== state.cloud.folderId) await setCloud({ folderId });
-  await drive.writeData(exportPayload());
+  for (let attempt = 0; ; attempt++) {
+    const { data: remote, version } = await drive.readData();
+    if (remote) {
+      quiet++;
+      try {
+        const updated = await mergeData(remote);
+        if (updated) { await refresh(); window.dispatchEvent(new CustomEvent("cloud-updated")); }
+      } finally { quiet--; }
+    }
+    try { await drive.writeData(exportPayload(), version ?? undefined); return; }
+    catch (err) { if (!(err instanceof drive.ConflictError) || attempt >= 4) throw err; } // un autre appareil vient d'écrire : on recommence
+  }
 }
 
 // Envoie les vidéos de cet appareil qui ne sont pas encore dans Drive.

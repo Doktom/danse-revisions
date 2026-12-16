@@ -87,15 +87,23 @@ async function findDataFile() {
   const r = await call(`/drive/v3/files?spaces=appDataFolder&q=${q(`name='${DATA_NAME}' and trashed=false`)}&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&pageSize=10`);
   return (dataFileId = r.files?.[0]?.id || null);
 }
+// Deux appareils peuvent synchroniser en même temps : chacun note la version du fichier qu'il a lue,
+// et refuse d'écrire si un autre l'a changé entre-temps (il relit, refusionne, puis réessaie).
+export class ConflictError extends Error { constructor() { super("conflict"); this.name = "ConflictError"; } }
+const versionOf = async (id) => (await call(`/drive/v3/files/${id}?fields=version`)).version;
 export async function readData() {
   const id = await findDataFile();
-  if (!id) return null;
-  try { return await (await call(`/drive/v3/files/${id}?alt=media`, { raw: true })).json(); }
-  catch (err) { if (err.status === 404) { dataFileId = null; return null; } throw err; }
+  if (!id) return { data: null, version: null };
+  try {
+    const version = await versionOf(id);
+    const data = await (await call(`/drive/v3/files/${id}?alt=media`, { raw: true })).json();
+    return { data, version };
+  } catch (err) { if (err.status === 404) { dataFileId = null; return { data: null, version: null }; } throw err; }
 }
-export async function writeData(obj) {
+export async function writeData(obj, expected) {
   const body = JSON.stringify(obj), id = await findDataFile();
   if (id) {
+    if (expected !== undefined && (await versionOf(id)) !== expected) throw new ConflictError();
     await call(`/upload/drive/v3/files/${id}?uploadType=media&fields=id`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body });
     return;
   }
