@@ -1,12 +1,21 @@
 # Reprise
 
-Branche : `feat/drive-sync` (partie de `feat/catalogue`). `main` = `feat/catalogue` jusqu'à `9284b68` (étapes 1, 3, 4 en ligne).
+Branche : `feat/drive-sync`. `main` = `feat/drive-sync` (`c6d13a9`, 2026-12-16) : étapes 1 à 4, nouvelle interface et Journal en ligne.
 
 ## Cap
 
 Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements, multi-angle synchronisé par la musique, bachata / salsa / kizomba. Version 1 pour moi seul ; le partage avec d'autres élèves viendra plus tard. Choix du 2026-12-16 pour l'étape 2 : **Google Drive** (mon compte Google, privé), à la place d'OneDrive : vidéos dans un dossier « Révisions danse » créé par l'appli, fiches dans le dossier caché de l'appli. Cloudflare R2 + Supabase seulement plus tard, pour le partage.
 
-## État (2026-12-15)
+## État (2026-12-16)
+
+- **Étape 2 (Google Drive) en service** : projet Google Cloud « revisions-danse » (gratuit, mode Test, mon compte en utilisateur test), ID client public dans `config.js`, origines `https://doktom.github.io` et `http://localhost:8766`. Les 25 vidéos sont dans le dossier Drive « Révisions danse » (privé, non partagé) ; les fiches dans le dossier caché de l'appli. Le PC (Brave, lancer.cmd) est connecté et synchronisé ; vérifié depuis le site en ligne : 19 cours, chapitres et comptes présents, vidéo téléchargée depuis Drive et lue.
+- **Correctif synchronisation** (`61a1934`) : deux appareils synchronisant au même moment s'écrasaient (vu entre Brave et le navigateur intégré). Désormais l'écriture vérifie la version du fichier Drive ; si elle a changé : relecture, fusion, nouvel essai. Testé sur le faux Drive.
+- **Nouvelle interface** (`0c42013`) : thèmes clair / sombre / automatique (bouton soleil-lune, `ui.js`), barre du haut fixe, menu ⋯ flottant, cours en grille, lecteur sur deux colonnes à partir de 1024 px. **Miroir retiré.**
+- **Journal** (`c6d13a9`, `journal.js`) : rubrique qui range les cours par ancienneté de la dernière révision, avec chiffres clés et jours de révision des 8 dernières semaines ; un appui ouvre l'onglet Révision. Chaque révision est gardée dans `review.history` (les anciennes ne connaissent que la dernière date).
+- Remarques : deux cours apparaissent en double (1er déc. Avancé, 13 oct. Inter : un cours d'une vidéo + un autre) — classement venu de Brave, à regrouper avec ✎ si ce n'est pas voulu. La déclaration des champs `drive.file` / `drive.appdata` dans Google Auth Platform ne s'est pas enregistrée (inutile en mode Test).
+- Le navigateur intégré garde sur localhost:8766 une copie de test (déconnectée de Drive) : ne pas la reconnecter.
+
+## Historique (2026-12-15)
 
 - `main` en ligne (GitHub Pages) : sauvegarde fiable des notes, bibliothèque persistante (reconnexion du dossier au lancement, badge « Vidéo absente »).
 - **Étape 1 (Fondations) faite sur `feat/fondations`** :
@@ -58,7 +67,7 @@ Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements
 
 ## Prochaine étape
 
-1. Projet Google Cloud « Revisions danse » (gratuit, sans facturation) : API Google Drive activée ; écran de consentement Externe, mode Test, mon compte en utilisateur test ; champs `drive.file` et `drive.appdata` ; client « Application Web » avec les origines `https://doktom.github.io` et `http://localhost:8766`. Mettre l'ID client dans `config.js`.
-2. Sur le PC (Chrome, lancer.cmd) : menu ⋯ → Connecter Google Drive ; les vidéos et les notes partent dans Drive. Fusionner `feat/drive-sync` dans `main`, puis sur le téléphone : même bouton. Ensuite supprimer la copie manuelle des vidéos dans Drive.
+1. Téléphone : ouvrir le site, effacer les données de l'ancienne version, menu ⋯ → Connecter Google Drive (compte de la synchro). Vérifier cours, notes, Journal, lecture d'une vidéo.
+2. Ensuite supprimer la copie manuelle des vidéos faite à la main dans Drive (hors du dossier « Révisions danse »).
 3. Au prochain cours, filmer une démo avec deux téléphones pour essayer les angles.
-3. Ensuite : grilles par danse et annotations (étape 5), révision par passe et mode entraînement (étape 6).
+4. Ensuite : grilles par danse et annotations (étape 5), révision par passe et mode entraînement (étape 6).
