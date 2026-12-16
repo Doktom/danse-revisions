@@ -388,6 +388,37 @@ const sizeOf = (id) => String(id).split("-")[0];
 const autoTitle = (v) => !v.title || [parseFileName(v.fileName).title, v.fileName.normalize("NFC").replace(/\.[^.]+$/, "").trim()].includes(v.title.normalize("NFC"));
 const isBlank = (v) => autoTitle(v) && !v.notes && !v.tags?.length && !v.marks?.length && !v.counts?.anchors?.length && v.mirror == null;
 
+async function mergeTwinCourses() {
+  const groups = new Map();
+  for (const c of state.courses.filter((c) => c.date)) {
+    const k = [c.dance, c.date, (c.level || "").toLowerCase()].join("|");
+    groups.set(k, [...(groups.get(k) || []), c]);
+  }
+  let n = 0;
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    list.sort((a, b) => (a.addedAt || "").localeCompare(b.addedAt || "") || a.id.localeCompare(b.id));
+    const [keep, ...twins] = list;
+    for (const t of twins) {
+      // Révision : la plus récente, historiques réunis ; état et notes : ceux de la fiche modifiée en dernier, notes réunies.
+      const ra = keep.review || {}, rb = t.review || {};
+      const history = [...(ra.history || []), ...(rb.history || [])].filter((h, i, all) => all.findIndex((x) => x.d === h.d) === i).sort((a, b) => a.d.localeCompare(b.d));
+      const review = (rb.last || "") > (ra.last || "") ? { ...rb } : { ...ra };
+      if (history.length) review.history = history.slice(-200);
+      if ((t.updatedAt || "") > (keep.updatedAt || "")) keep.status = t.status;
+      keep.notes = [...new Set([keep.notes, t.notes].map((x) => (x || "").trim()).filter(Boolean))].join("\n\n");
+      keep.review = review;
+      for (const v of state.videos.filter((v) => v.courseId === t.id)) { v.courseId = keep.id; await saveVideo(v); }
+      for (const m of state.moments.filter((m) => m.courseId === t.id)) { m.courseId = keep.id; await saveMoment(m); }
+      await removeRecord("courses", t.id);
+      n++;
+    }
+    await saveCourse(keep);
+  }
+  if (n) await load();
+  return n;
+}
+
 export async function mergeData(data) {
   if (data?.app !== "danse-revisions" || !Array.isArray(data.videos)) throw new Error("format");
   await load();
@@ -440,6 +471,9 @@ export async function mergeData(data) {
   }
   await addTombstones(tombs);
   if (data.cloud?.folderId && !state.cloud.folderId) await setCloud({ folderId: data.cloud.folderId });
+  // Un même cours créé séparément sur deux appareils (mêmes danse, date et niveau) : réuni en un seul,
+  // le plus ancien, choisi de la même façon partout pour que tous les appareils arrivent au même résultat.
+  updated += await mergeTwinCourses();
   // Les cours et démos créés ici à l'import des vidéos, désormais vides, disparaissent.
   for (const c of state.courses.filter((c) => !state.videos.some((v) => v.courseId === c.id))) await removeRecord("courses", c.id);
   for (const m of state.moments.filter((m) => !state.videos.some((v) => v.momentId === m.id))) await removeRecord("moments", m.id);
