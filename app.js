@@ -1,5 +1,5 @@
 // Point d'entrée : charge les modules, suit l'adresse, démarre.
-// Adresses : (vide) cours · #/passes · #/enchainements · #/v/<id>?start=…&end=… lecteur · #/p/<id> passe · #/s/<id> enchaînement.
+// Adresses : (vide) cours · #/passes · #/enchainements · #/journal · #/v/<id>?start=…&end=… lecteur · #/p/<id> passe · #/s/<id> enchaînement.
 //
 // Modules :
 // - util.js      outils communs (dates, formats, messages, danses, niveaux)
@@ -47,7 +47,7 @@ function route() {
   let m;
   if ((m = h.match(/^#\/v\/([^?]+)(?:\?(.*))?$/))) openPlayer(decodeURIComponent(m[1]), Object.fromEntries(new URLSearchParams(m[2] || "")));
   else if ((m = h.match(/^#\/([ps])\/(.+)$/))) openSheet(m[1] === "p" ? "pass" : "seq", decodeURIComponent(m[2]));
-  else { setTab(h === "#/passes" ? "passes" : h === "#/enchainements" ? "enchainements" : "cours"); show("library"); }
+  else { setTab(h === "#/passes" ? "passes" : h === "#/enchainements" ? "enchainements" : h === "#/journal" ? "journal" : "cours"); show("library"); }
 }
 window.addEventListener("hashchange", route);
 

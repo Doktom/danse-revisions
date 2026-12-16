@@ -42,7 +42,9 @@ $$("[data-review]").forEach((b) => b.addEventListener("click", () => {
   const kind = b.dataset.review, base = { ...(ps.view.course?.review || { interval: 0, count: 0 }) };
   const interval = kind === "hard" ? 1 : kind === "ok" ? Math.max(2, base.interval * 2) : Math.max(4, base.interval * 3);
   updateCourse((c) => {
-    c.review = { interval, count: (base.count || 0) + 1, last: today(), due: addDays(today(), interval) };
+    // Historique pour le Journal (une entrée par jour : la dernière note du jour l'emporte).
+    const history = [...(base.history || []).filter((h) => h.d !== today()), { d: today(), k: kind }].slice(-200);
+    c.review = { interval, count: (base.count || 0) + 1, last: today(), due: addDays(today(), interval), history };
     if (kind === "easy" && c.status === "a-travailler") c.status = "en-cours";
   });
   toast(`Prochaine révision ${interval === 1 ? "demain" : `dans ${interval} jours`}`);

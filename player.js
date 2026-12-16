@@ -56,6 +56,7 @@ export async function openPlayer(id, params = {}) {
   renderLoop(); renderMarks(); renderCourse(); renderCounts(); renderAngles(); renderPasses(); renderPlaylist();
   show("player", { keepScroll: !!sw });
   if (params.start != null) playRange(+params.start, +params.end, params.label, !!params.play);
+  if (params.tab) $(`.ptabs [data-tab="${params.tab}"]`)?.click(); // ex. depuis le Journal : onglet Révision
   analyse(v, blob);
   findAngles(v);
 }

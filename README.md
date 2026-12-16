@@ -11,6 +11,7 @@ Appli web personnelle pour réviser ses cours de danse en vidéo, sur téléphon
 - **Comptes de 8** : le tempo est détecté dans le son. On pose le « 1 » quand le prof dit « un » (ou on tape chaque temps) : la vidéo est découpée en blocs de 8 temps, le compte s'affiche sur la vidéo, on navigue ou boucle de 8 en 8. « Ajuster la grille » : tempo, temps qui tombent trop tôt / trop tard, changements de tempo.
 - **Notes** par vidéo et **fiche** (titre, style, niveau, date, étiquettes). Un fichier nommé « 2026-10-13 Bachata Inter - vidéo 2 [id].mp4 » remplit date, style, niveau et numéro.
 - **Révision du cours** : niveau du cours (s'applique à toutes ses vidéos), état (À travailler, En cours, Acquise), révision espacée (Difficile → demain, Ça va → intervalle doublé, Facile → triplé).
+- **Journal** (rubrique à côté de Cours, Passes, Enchaînements) : les cours rangés par ancienneté de la dernière révision (Jamais révisés, Plus d'un mois, 2 à 4 semaines, 1 à 2 semaines, Cette semaine), avec le nombre de jours depuis la dernière fois, le nombre de révisions et l'état. En haut : révisés cette semaine, jamais révisés, plus ancienne révision, et les jours de révision des 8 dernières semaines. Un appui ouvre le cours sur son onglet Révision.
 - **Import** : « + Vidéos » (sélection multiple), menu ⋯ → importer un dossier entier, ou sur PC avec Chrome / Edge : menu ⋯ → choisir le dossier de vidéos, puis bouton « ⟳ Dossier » pour importer les nouvelles en un clic.
 - **Hors ligne** : les vidéos sont copiées dans l'appli (IndexedDB) ; le code est mis en cache par le service worker.
 - **Transfert PC ↔ téléphone** : menu ⋯ → exporter / importer les notes (.json). À la fusion, la fiche modifiée le plus récemment l'emporte.
@@ -33,6 +34,7 @@ Raccourcis clavier dans le lecteur : espace, ← → (±1 s, Maj ±5 s), ↑ ↓
 - `model.js` : cours, vidéos, moments, passes, enchaînements ; reprise des anciennes données ; export et fusion.
 - `library.js`, `importer.js`, `folder.js`, `data.js` : bibliothèque, import des vidéos, dossier synchronisé, menu ⋯.
 - `player.js`, `pstate.js`, `marks.js`, `counts.js`, `review.js`, `edit.js` : lecteur, chapitres et analyse, comptes de 8, révision, fiche.
+- `journal.js` : rubrique Journal (ce qui n'a pas été révisé depuis longtemps).
 - `angles.js`, `sync.js` : plusieurs angles d'une même démo ; alignement de deux vidéos par le son (seuils réglés sur de vraies vidéos de cours).
 - `passes.js` : passes dans le lecteur (onglet Passes, création d'une passe réglée par phrases de 8).
 - `catalogue.js` : catalogue des passes et des enchaînements, fiches, lecture d'un enchaînement à la suite.

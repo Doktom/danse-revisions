@@ -3,11 +3,12 @@
 import { blobKeys, getSetting, setSetting } from "./db.js";
 import { state, load, courseViews, available } from "./model.js";
 import { renderCatalogue } from "./catalogue.js";
+import { renderJournal } from "./journal.js";
 import { $, $$, esc, DANCES, LEVELS, NO_LEVEL, STATUSES, danceName, levelName, fmtDate, fmtMinutes, asDate, cap, plural } from "./util.js";
 
 const filters = { q: "", due: false, level: "", tab: "cours" };
-const TAB_HASH = { cours: "", passes: "#/passes", enchainements: "#/enchainements" };
-const PLACEHOLDER = { cours: "Chercher un cours, une passe, une note…", passes: "Chercher une passe, une étiquette, une note…", enchainements: "Chercher un enchaînement…" };
+const TAB_HASH = { cours: "", passes: "#/passes", enchainements: "#/enchainements", journal: "#/journal" };
+const PLACEHOLDER = { cours: "Chercher un cours, une passe, une note…", passes: "Chercher une passe, une étiquette, une note…", enchainements: "Chercher un enchaînement…", journal: "Chercher un cours…" };
 
 // Rubrique affichée (Cours, Passes, Enchaînements) : suivie par l'adresse.
 export function setTab(tab) {
@@ -34,12 +35,13 @@ export function renderLibrary() {
   const anyVideo = state.videos.some(available);
 
   // Rubriques
-  const section = filters.tab, courses = section === "cours";
+  const section = filters.tab, journal = section === "journal", courses = section === "cours" || journal;
   $$("#main-tabs [data-go]").forEach((b) => b.setAttribute("aria-selected", b.dataset.go === TAB_HASH[section]));
   $("#search").placeholder = PLACEHOLDER[section];
   $("#catalogue").hidden = courses;
   for (const sel of ["#courses", "#level-tabs", "#due-card", "#no-result", "#empty-dance", "#missing"]) if (!courses) $(sel).hidden = true;
-  $("#courses").hidden = !courses;
+  $("#courses").hidden = !courses || journal;
+  $("#journal").hidden = !journal;
   if (!courses) {
     $(".filters").hidden = false;
     $("#empty").hidden = true;
@@ -57,7 +59,7 @@ export function renderLibrary() {
 
   const inLevel = all.filter((c) => !filters.level || c.level === filters.level);
   const due = inLevel.filter((c) => c.due);
-  $("#due-card").hidden = !due.length && !filters.due;
+  $("#due-card").hidden = journal || (!due.length && !filters.due);
   $("#due-card").setAttribute("aria-pressed", filters.due);
   $("#due-card").innerHTML = filters.due
     ? `<b>À réviser aujourd'hui</b><span>Afficher tous les cours</span>`
@@ -65,11 +67,12 @@ export function renderLibrary() {
 
   const q = filters.q.trim().toLowerCase();
   const shown = inLevel
-    .filter((c) => !filters.due || c.due)
+    .filter((c) => journal || !filters.due || c.due)
     .filter((c) => !q || [c.title, fmtDate(c.date), levelName(c.level), danceName(c.dance), c.course.notes, ...c.videos.flatMap((m) =>
       [m.title, m.notes, m.fileName, ...(m.tags || []), ...(m.marks || []).map((k) => k.label)]),
       ...state.passes.filter((p) => p.clips.some((x) => c.videos.some((m) => m.id === x.videoId))).map((p) => p.name)].join(" ").toLowerCase().includes(q));
 
+  if (journal) renderJournal(shown);
   // Regroupement par mois
   const months = new Map();
   for (const c of shown) {
@@ -77,11 +80,11 @@ export function renderLibrary() {
     if (!months.has(k)) months.set(k, []);
     months.get(k).push(c);
   }
-  $("#courses").innerHTML = [...months].map(([k, list]) => `
+  if (!journal) $("#courses").innerHTML = [...months].map(([k, list]) => `
     <h3 class="month">${k ? cap(asDate(k + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" })) : "Sans date"}</h3>
     <ul class="list">${list.map(courseCard).join("")}</ul>`).join("");
 
-  $("#no-result").hidden = !all.length || shown.length > 0;
+  $("#no-result").hidden = journal || !all.length || shown.length > 0;
   $("#empty").hidden = anyVideo;
   $("#empty-dance").hidden = !anyVideo || all.length > 0;
   $("#empty-dance").textContent = `Aucun cours de ${danceName(state.dance).toLowerCase()} pour l'instant. Une vidéo nommée « AAAA-MM-JJ ${danceName(state.dance)} Niveau.mp4 » est rangée ici automatiquement ; sinon, changez la danse dans la fiche de la vidéo (✎).`;
