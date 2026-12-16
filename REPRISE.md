@@ -1,6 +1,6 @@
 # Reprise
 
-Branche : `feat/drive-sync`. `main` = `feat/drive-sync` (`c6d13a9`, 2026-12-16) : étapes 1 à 4, nouvelle interface et Journal en ligne.
+Branche : `feat/drive-sync`. `main` = `feat/drive-sync` (2026-12-16) : étapes 1 à 4, nouvelle interface, Journal, correctifs de synchronisation en ligne.
 
 ## Cap
 
@@ -14,6 +14,9 @@ Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements
 - **Journal** (`c6d13a9`, `journal.js`) : rubrique qui range les cours par ancienneté de la dernière révision, avec chiffres clés et jours de révision des 8 dernières semaines ; un appui ouvre l'onglet Révision. Chaque révision est gardée dans `review.history` (les anciennes ne connaissent que la dernière date).
 - Remarques : deux cours apparaissent en double (1er déc. Avancé, 13 oct. Inter : un cours d'une vidéo + un autre) — classement venu de Brave, à regrouper avec ✎ si ce n'est pas voulu. La déclaration des champs `drive.file` / `drive.appdata` dans Google Auth Platform ne s'est pas enregistrée (inutile en mode Test).
 - Le navigateur intégré garde sur localhost:8766 une copie de test (déconnectée de Drive) : ne pas la reconnecter.
+- **Cours en double** (`020d56f`) : un même cours créé sur deux appareils est désormais réuni tout seul dans le plus ancien (13 oct. Inter et 1er déc. Avancé réglés). **Mises à jour immédiates** (`cc2204f`) : le service worker revalide le cache HTTP (Pages le garde 10 min).
+- **Essai « une journée complète » : 1er déc. Avancé** (fait depuis le site en ligne, dans Drive) : vidéo 1 « Explication sans musique » (6 chapitres), vidéo 2 « En musique » (5 chapitres, grille à 120,8 BPM, « 1 » à vérifier), notes du cours, 5 passes aux noms provisoires (Position ouverte deux mains, Côte à côte enlacés, Fermeture et inclinaison, Tour fille, Sortie côte à côte et styling ; extraits dans les deux vidéos, ceux de la vidéo 2 approximatifs), enchaînement « Enchaînement du 1er déc. (Avancé) ». Vocabulaire : dire « tour fille », pas « tour de la cavalière ».
+- **Brave sur doktom.github.io** contient une vieille copie locale jamais connectée (cours « Sans date » facebook_reel…, WhatsApp Video…) : ne pas la connecter telle quelle (elle enverrait ces doublons dans Drive). Effacer les données du site dans Brave, puis Connecter Google Drive.
 
 ## Historique (2026-12-15)
 
@@ -67,7 +70,8 @@ Le cahier des charges est dans `SPEC.md` : catalogue de passes et enchaînements
 
 ## Prochaine étape
 
-1. Téléphone : ouvrir le site, effacer les données de l'ancienne version, menu ⋯ → Connecter Google Drive (compte de la synchro). Vérifier cours, notes, Journal, lecture d'une vidéo.
-2. Ensuite supprimer la copie manuelle des vidéos faite à la main dans Drive (hors du dossier « Révisions danse »).
-3. Au prochain cours, filmer une démo avec deux téléphones pour essayer les angles.
-4. Ensuite : grilles par danse et annotations (étape 5), révision par passe et mode entraînement (étape 6).
+1. PC : dans Brave sur doktom.github.io, effacer les données du site puis Connecter Google Drive ; vérifier le 1er déc. (chapitres, passes, enchaînement). Compléter les noms des passes et recaler le « 1 ». Supprimer la vidéo collective du 13 oct. (vidéo 2) avec ✎ → Supprimer.
+2. Téléphone : ouvrir le site, effacer les données de l'ancienne version, menu ⋯ → Connecter Google Drive (compte de la synchro). Vérifier cours, notes, Journal, lecture d'une vidéo.
+3. Ensuite supprimer la copie manuelle des vidéos faite à la main dans Drive (hors du dossier « Révisions danse »).
+4. Au prochain cours, filmer une démo avec deux téléphones pour essayer les angles.
+5. Ensuite : grilles par danse et annotations (étape 5), révision par passe et mode entraînement (étape 6).
